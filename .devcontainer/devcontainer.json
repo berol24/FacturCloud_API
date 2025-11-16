@@ -1,0 +1,18 @@
+{
+  "name": "Invoice API",
+  // Pointer vers notre docker-compose.dev.yml
+  "dockerComposeFile": [
+    "../docker-compose.dev.yml"
+  ],
+  // Le service dans docker-compose.dev.yml auquel on va attacher VSCode
+  "service": "vscode_invoice_api",
+  // Le dossier de travail précisé dans Dockerfile.dev
+  "workspaceFolder": "/home/dev",
+  // Set *default* container specific settings.json values on container create.
+  "customizations": {
+    "settings": {},
+    "extensions": []
+  },
+  // Quelques extensions VSCode à inclure par défaut pour notre projet 
+  "forwardPorts": [ 5050 ]
+}

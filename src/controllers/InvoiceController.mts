@@ -169,7 +169,7 @@ router.get('/:invoiceId/pdf',
           contact: {
             title: 'Service Comptabilité',
             lines: [
-              'M. John Doe'
+              'M. John Does'
             ],
             email: 'john.doe@acme.com',
           }

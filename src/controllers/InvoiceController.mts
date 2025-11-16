@@ -148,7 +148,11 @@ router.get('/:invoiceId/pdf',
       const [invoiceRaw] = await db.query<RowDataPacket[]>("select * from invoice where invoice_id = ?", [request.params.invoiceId]);  
       // const invoice = (invoiceRaw[0] as any)[0];
       const invoice = invoiceRaw[0];
-
+      
+      if (!invoice) {
+        response.status(404).send({ error: "Invoice not found" });
+        return;
+      }
       // Load the articles
       const data = await db.query("select * from invoice_article where invoice_id = ?", [request.params.invoiceId]);  
       const articles = data[0] as RowDataPacket[];

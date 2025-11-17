@@ -85,7 +85,7 @@ router.put('/',
 router.patch('/:invoiceId',
   async (request: Request, response: Response, next: NextFunction) => {
 
-    //const db = DB.Connection;
+    // const db = DB.Connection;
 
     try {
       // const result = await db.query<ResultSetHeader>(
@@ -167,9 +167,9 @@ router.get('/:invoiceId/pdf',
             'France'
           ],
           contact: {
-            title: 'Services Comptabilité',
+            title: 'Service Comptabilité',
             lines: [
-              'M. John Does'
+              'M. John Doe'
             ],
             email: 'john.doe@acme.com',
           }

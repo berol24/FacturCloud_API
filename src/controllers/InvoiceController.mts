@@ -167,7 +167,7 @@ router.get('/:invoiceId/pdf',
             'France'
           ],
           contact: {
-            title: 'Service Comptabilité',
+            title: 'Services Comptabilité',
             lines: [
               'M. John Does'
             ],

@@ -85,7 +85,7 @@ router.put('/',
 router.patch('/:invoiceId',
   async (request: Request, response: Response, next: NextFunction) => {
 
-    //const db = DB.Connection;
+    // const db = DB.Connection;
 
     try {
       // const result = await db.query<ResultSetHeader>(

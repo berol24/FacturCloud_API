@@ -10,7 +10,8 @@
     "build": "tsc",
     "api": "nodemon",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "start-api": "node ./build/api.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

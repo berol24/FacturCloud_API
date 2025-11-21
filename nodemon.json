@@ -1,5 +1,0 @@
-{
-  "exec": "npm run build && node ./build/api.js",
-  "watch": ["src"],
-  "ext": "*"
-}

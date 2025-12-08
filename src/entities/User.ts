@@ -23,6 +23,12 @@ export class User {
   @Column({ type: 'boolean', default: true })
   actif: boolean;
 
+  @Column({ type: 'boolean', name: 'is_saas_admin', default: false })
+  isSaasAdmin: boolean;
+
+  @Column({ type: 'varchar', name: 'current_hashed_refresh_token', length: 255, nullable: true })
+  currentHashedRefreshToken?: string | null;
+
   @CreateDateColumn()
   created_at: Date;
 

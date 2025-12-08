@@ -36,7 +36,12 @@
     "typeorm": "^0.3.28",
     "class-validator": "^0.14.0",
     "class-transformer": "^0.5.1",
-    "@nestjs/mapped-types": "^2.0.0"
+    "@nestjs/mapped-types": "^2.0.0",
+    "@nestjs/jwt": "^11.0.0",
+    "@nestjs/passport": "^11.0.0",
+    "passport": "^0.6.0",
+    "passport-jwt": "^4.0.1",
+    "bcryptjs": "^2.4.3"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

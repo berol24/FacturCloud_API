@@ -6,7 +6,9 @@ RUN npm run build
 
 FROM node:20-alpine AS api
 WORKDIR /app
-COPY --from=api-builder /app/build ./build
+COPY --from=api-builder /app/dist ./dist
+# COPY --from=api-builder /app/build ./build
 COPY package* ./
 RUN npm install --omit=dev
-CMD ["npm", "run", "start-api"]
+# CMD ["npm", "run", "start-api"]
+CMD ["node", "dist/main.js"]

@@ -6,6 +6,7 @@ import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from './jwt.strategy';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../entities/User';
+import { jwtConstants } from './constants';
 
 @Module({
   imports: [
@@ -13,7 +14,8 @@ import { User } from '../entities/User';
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'change_this_in_env',
-      signOptions: { expiresIn: (process.env.JWT_ACCESS_EXPIRES_IN ?? '15m') as any },
+      // ✅ Ne pas mettre expiresIn ici car on le définit à chaque signature
+      signOptions: {},
     }),
   ],
   providers: [AuthService, JwtStrategy],

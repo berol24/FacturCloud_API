@@ -3,7 +3,8 @@ import { Repository } from 'typeorm';
 import { User } from '../entities/User';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import { JwtService } from '@nestjs/jwt';
+import { JwtService, JwtSignOptions } from '@nestjs/jwt';
+import { SignOptions } from 'jsonwebtoken';
 import { jwtConstants } from './constants';
 
 @Injectable()
@@ -30,9 +31,27 @@ export class AuthService {
   }
 
   async login(user: any) {
-    const payload = { sub: user.id, email: user.email, isSaasAdmin: user.isSaasAdmin, clients: user.clients };
-    const access_token = this.jwtService.sign(payload);
-    const refresh_token = this.jwtService.sign({ sub: user.id });
+    // ✅ Access token avec type 'access' et durée courte
+    const accessPayload = { 
+      sub: user.id, 
+      email: user.email, 
+      isSaasAdmin: user.isSaasAdmin, 
+      clients: user.clients,
+      type: 'access' // ✅ Marqueur du type de token
+    };
+    const access_token = this.jwtService.sign(accessPayload, {
+      expiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m'
+    } as any);
+    
+    // ✅ Refresh token avec type 'refresh' et durée longue
+    const refreshPayload = { 
+      sub: user.id,
+      type: 'refresh' // ✅ Marqueur du type de token
+    };
+    const refresh_token = this.jwtService.sign(refreshPayload, {
+      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d'
+    } as any);
+    
     // store hashed refresh token
     await this.setRefreshToken(user.id, refresh_token);
     return { access_token, refresh_token };
@@ -52,10 +71,27 @@ export class AuthService {
     if (!user || !user.currentHashedRefreshToken) throw new UnauthorizedException();
     const matches = await bcrypt.compare(refreshToken, user.currentHashedRefreshToken);
     if (!matches) throw new UnauthorizedException();
-    // sign new tokens
-    const payload = { sub: user.id, email: user.email, isSaasAdmin: user.isSaasAdmin };
-    const access_token = this.jwtService.sign(payload);
-    const new_refresh_token = this.jwtService.sign({ sub: user.id });
+    
+    // ✅ Créer un nouveau access token avec type 'access' et durée courte
+    const accessPayload = { 
+      sub: user.id, 
+      email: user.email, 
+      isSaasAdmin: user.isSaasAdmin,
+      type: 'access' // ✅ Marqueur du type de token
+    };
+    const access_token = this.jwtService.sign(accessPayload, {
+      expiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m'
+    } as any);
+    
+    // ✅ Créer un nouveau refresh token avec type 'refresh' et durée longue
+    const refreshPayload = {
+      sub: user.id,
+      type: 'refresh' // ✅ Marqueur du type de token
+    };
+    const new_refresh_token = this.jwtService.sign(refreshPayload, {
+      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d'
+    } as any);
+    
     await this.setRefreshToken(user.id, new_refresh_token);
     return { access_token, refresh_token: new_refresh_token };
   }

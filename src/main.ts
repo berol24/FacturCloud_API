@@ -1,15 +1,22 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { CreateFactureDto } from './dto/create-facture.dto';
+import { requestLogMiddleware } from './utils/requestLog.middleware';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    logger: new ConsoleLogger('MyInvoice'),
+  });
+
+  // Request logging
+  app.use(requestLogMiddleware());
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

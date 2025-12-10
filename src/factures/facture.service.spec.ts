@@ -1,0 +1,227 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { FactureService } from './facture.service';
+import { Facture } from '../entities/Facture';
+import { Client } from '../entities/Client';
+import { Compte } from '../entities/Compte';
+import { BadRequestException } from '@nestjs/common';
+
+describe('FactureService', () => {
+  let service: FactureService;
+  let mockFactureRepository: any;
+  let mockClientRepository: any;
+  let mockCompteRepository: any;
+
+  beforeEach(async () => {
+    // Mock repositories
+    mockFactureRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+    };
+
+    mockClientRepository = {
+      findOne: jest.fn(),
+    };
+
+    mockCompteRepository = {
+      findOne: jest.fn(),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        FactureService,
+        {
+          provide: getRepositoryToken(Facture),
+          useValue: mockFactureRepository,
+        },
+        {
+          provide: getRepositoryToken(Client),
+          useValue: mockClientRepository,
+        },
+        {
+          provide: getRepositoryToken(Compte),
+          useValue: mockCompteRepository,
+        },
+      ],
+    }).compile();
+
+    service = module.get<FactureService>(FactureService);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('create', () => {
+    it('should create a facture with a valid client', async () => {
+      const createDto = {
+        numero_facture: 'F-2025-001',
+        type: 'facture',
+        date_emission: '2025-12-10T00:00:00Z',
+        total_ht: 1000,
+        total_tva: 200,
+        total_ttc: 1200,
+        devise: 'EUR',
+        clientId: 1,
+      };
+
+      const mockClient = { id: 1, nom: 'Client Test' };
+      const mockFacture = {
+        id: 1,
+        numero_facture: 'F-2025-001',
+        client: mockClient,
+        etat: 'brouillon',
+      };
+
+      mockClientRepository.findOne.mockResolvedValue(mockClient);
+      mockFactureRepository.create.mockReturnValue(mockFacture);
+      mockFactureRepository.save.mockResolvedValue(mockFacture);
+
+      const result = await service.create(createDto as any);
+
+      expect(mockClientRepository.findOne).toHaveBeenCalledWith({
+        where: { id: 1 },
+      });
+      expect(mockFactureRepository.create).toHaveBeenCalled();
+      expect(mockFactureRepository.save).toHaveBeenCalled();
+      expect(result).toEqual(mockFacture);
+    });
+
+    it('should throw BadRequestException if client not found', async () => {
+      const createDto = {
+        numero_facture: 'F-2025-001',
+        type: 'facture',
+        date_emission: '2025-12-10T00:00:00Z',
+        total_ht: 1000,
+        total_tva: 200,
+        total_ttc: 1200,
+        devise: 'EUR',
+        clientId: 999,
+      };
+
+      mockClientRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.create(createDto as any)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockClientRepository.findOne).toHaveBeenCalledWith({
+        where: { id: 999 },
+      });
+    });
+
+    it('should create a facture with optional compteId', async () => {
+      const createDto = {
+        numero_facture: 'F-2025-002',
+        type: 'facture',
+        date_emission: '2025-12-10T00:00:00Z',
+        total_ht: 500,
+        total_tva: 100,
+        total_ttc: 600,
+        devise: 'EUR',
+        clientId: 1,
+        compteId: 2,
+      };
+
+      const mockClient = { id: 1, nom: 'Client Test' };
+      const mockCompte = { id: 2, numero: 'ACC-001' };
+      const mockFacture = {
+        id: 2,
+        numero_facture: 'F-2025-002',
+        client: mockClient,
+        compte: mockCompte,
+        etat: 'brouillon',
+      };
+
+      mockClientRepository.findOne.mockResolvedValue(mockClient);
+      mockCompteRepository.findOne.mockResolvedValue(mockCompte);
+      mockFactureRepository.create.mockReturnValue(mockFacture);
+      mockFactureRepository.save.mockResolvedValue(mockFacture);
+
+      const result = await service.create(createDto as any);
+
+      expect(mockCompteRepository.findOne).toHaveBeenCalledWith({
+        where: { id: 2 },
+      });
+      expect(result).toEqual(mockFacture);
+    });
+
+    it('should throw BadRequestException if compte not found', async () => {
+      const createDto = {
+        numero_facture: 'F-2025-003',
+        type: 'facture',
+        date_emission: '2025-12-10T00:00:00Z',
+        total_ht: 500,
+        total_tva: 100,
+        total_ttc: 600,
+        devise: 'EUR',
+        clientId: 1,
+        compteId: 999,
+      };
+
+      const mockClient = { id: 1, nom: 'Client Test' };
+      mockClientRepository.findOne.mockResolvedValue(mockClient);
+      mockCompteRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.create(createDto as any)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should set default values for etat and paid_status', async () => {
+      const createDto = {
+        numero_facture: 'F-2025-004',
+        type: 'facture',
+        date_emission: '2025-12-10T00:00:00Z',
+        total_ht: 1000,
+        total_tva: 200,
+        total_ttc: 1200,
+        devise: 'EUR',
+        clientId: 1,
+      };
+
+      const mockClient = { id: 1, nom: 'Client Test' };
+      mockClientRepository.findOne.mockResolvedValue(mockClient);
+
+      let createdData: any;
+      mockFactureRepository.create.mockImplementation((data) => {
+        createdData = data;
+        return data;
+      });
+      mockFactureRepository.save.mockResolvedValue(createdData);
+
+      await service.create(createDto as any);
+
+      expect(createdData.etat).toBe('brouillon');
+      expect(createdData.paid_status).toBe('non_paye');
+    });
+  });
+
+  describe('findAll', () => {
+    it('should return all factures with relations loaded', async () => {
+      const mockFactures = [
+        { id: 1, numero_facture: 'F-2025-001', client: { id: 1 } },
+        { id: 2, numero_facture: 'F-2025-002', client: { id: 2 } },
+      ];
+
+      mockFactureRepository.find.mockResolvedValue(mockFactures);
+
+      const result = await service.findAll();
+
+      expect(mockFactureRepository.find).toHaveBeenCalledWith({
+        relations: ['client', 'compte', 'factureArticles'],
+      });
+      expect(result).toEqual(mockFactures);
+      expect(result).toHaveLength(2);
+    });
+
+    it('should return empty array if no factures exist', async () => {
+      mockFactureRepository.find.mockResolvedValue([]);
+
+      const result = await service.findAll();
+
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
+    });
+  });
+});

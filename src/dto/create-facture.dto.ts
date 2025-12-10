@@ -30,15 +30,17 @@ export class CreateFactureDto {
   total_ttc: number;
 
   @IsString()
+  @IsNotEmpty()
   devise: string;
 
-  @IsOptional()
+  // ✅ Relations requises
   @Type(() => Number)
   @IsNumber()
-  clientId?: number;
+  @IsNotEmpty()
+  clientId: number;
 
-  @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @IsOptional()
   compteId?: number;
 }

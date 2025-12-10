@@ -16,7 +16,7 @@ export class Client {
   @Column({ length: 255, unique: true })
   email: string;
 
-  @Column({ type: 'boolean' })
+  @Column({ type: 'boolean', default: false })
   editeur_facture: boolean;
 
   @CreateDateColumn()

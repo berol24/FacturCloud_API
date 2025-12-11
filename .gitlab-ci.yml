@@ -2,6 +2,8 @@
 # Stages describe the different phases of our pipeline
 stages:
   - test
+  - build
+  - deploy
 
 # Unit Testing Job - runs pure unit tests
 unit-testing-job:
@@ -118,3 +120,48 @@ e2e-testing-job:
     - npm run db:test:init
     - npm run test:e2e:cov
   allow_failure: false
+# Build Docker Image Job - runs only on tags
+build-job:
+  stage: build
+  tags:
+    - general
+  rules:
+    # Only if we create a tag
+    - if: $CI_COMMIT_TAG
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    IMAGE_TAG: $CI_REGISTRY_IMAGE/api-$CI_COMMIT_REF_NAME:$CI_COMMIT_SHORT_SHA
+    VERSIONED_TAG: $CI_REGISTRY_IMAGE/api-prod:$CI_COMMIT_TAG
+    LATEST_TAG: $CI_REGISTRY_IMAGE/api-prod:latest
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    # Build the docker image
+    - docker build --pull -t $IMAGE_TAG -f ./config/docker/Dockerfile.prod .
+    # Retag the image with the provided version tag
+    - echo "Push image with versioned tag"
+    - docker tag $IMAGE_TAG $VERSIONED_TAG
+    - docker push $VERSIONED_TAG
+    - docker tag $IMAGE_TAG $LATEST_TAG
+    - docker push $LATEST_TAG
+    - echo "Done."
+
+# Deploy Job - runs only on tags (manual trigger)
+deploy-job:
+  stage: deploy
+  tags:
+    - general
+  rules:
+    # Only if we create a tag
+    - if: $CI_COMMIT_TAG
+      when: manual
+  image: alpine:latest
+  variables:
+    VPS_USER: myinvoice
+    VPS_IP: prof.glassworks-playground.fr
+  script:
+    - chmod og= $SSH_PRIVATE_KEY
+    - apk update && apk add openssh-client
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no $VPS_USER@$VPS_IP "cd ~/app && docker compose pull api && docker compose up --force-recreate api -d"

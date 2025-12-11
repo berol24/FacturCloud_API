@@ -14,6 +14,16 @@ export class CreateFactureDto {
   @IsEnum(FactureType)
   type: FactureType;
 
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  etat?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @IsOptional()
+  moyen_paiement?: string;
+
   @IsDateString()
   date_emission: string;
 

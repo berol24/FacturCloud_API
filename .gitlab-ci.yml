@@ -1,0 +1,108 @@
+# Continuous Integration Pipeline
+# Stages describe the different phases of our pipeline
+stages:
+  - test
+
+# Unit Testing Job - runs pure unit tests
+unit-testing-job:
+  stage: test
+  image: node:24
+  tags:
+    - general
+  only:
+    - master
+    - main
+    - merge_requests
+    - production
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+  coverage: '/Statements\s*: \d+\.\d+/'
+  script:
+    - npm install
+    - npm run test:cov
+  allow_failure: false
+
+# Integration Testing Job - runs integration tests with MariaDB service
+integration-testing-job:
+  stage: test
+  image: node:24
+  tags:
+    - general
+  only:
+    - master
+    - main
+    - merge_requests
+    - production
+  services:
+    - name: mariadb:10
+      alias: dbms
+      command: [
+        "--character-set-server=utf8mb4",
+        "--collation-server=utf8mb4_unicode_ci"
+      ]
+      variables:
+        MYSQL_ALLOW_EMPTY_PASSWORD: "false"
+        MYSQL_ROOT_PASSWORD: "rootpassword"
+        MYSQL_DATABASE: "my_invoice_test"
+  variables:
+    DB_HOST: "dbms"
+    DB_PORT: "3306"
+    DB_USER: "root"
+    DB_PASSWORD: "rootpassword"
+    DB_DATABASE: "my_invoice_test"
+    NODE_ENV: "test"
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+  coverage: '/Statements\s*: \d+\.\d+/'
+  script:
+    - sleep 5  # Wait for MariaDB service to start
+    - npm install
+    - npm run test:integration:cov
+  allow_failure: false
+
+# E2E Testing Job - runs end-to-end tests with MariaDB service
+e2e-testing-job:
+  stage: test
+  image: node:24
+  tags:
+    - general
+  only:
+    - master
+    - main
+    - merge_requests
+    - production
+  services:
+    - name: mariadb:10
+      alias: dbms
+      command: [
+        "--character-set-server=utf8mb4",
+        "--collation-server=utf8mb4_unicode_ci"
+      ]
+      variables:
+        MYSQL_ALLOW_EMPTY_PASSWORD: "false"
+        MYSQL_ROOT_PASSWORD: "rootpassword"
+        MYSQL_DATABASE: "my_invoice_test"
+  variables:
+    DB_HOST: "dbms"
+    DB_PORT: "3306"
+    DB_USER: "root"
+    DB_PASSWORD: "rootpassword"
+    DB_DATABASE: "my_invoice_test"
+    NODE_ENV: "test"
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+  coverage: '/Statements\s*: \d+\.\d+/'
+  script:
+    - sleep 5  # Wait for MariaDB service to start
+    - npm install
+    - npm run test:e2e:cov
+  allow_failure: false

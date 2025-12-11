@@ -61,7 +61,11 @@ integration-testing-job:
         path: coverage/cobertura-coverage.xml
   coverage: '/Statements\s*: \d+\.\d+/'
   script:
-    - sleep 5  # Wait for MariaDB service to start
+    - apt-get update -qq && apt-get install -y netcat-traditional mysql-client
+    - echo "Waiting for MariaDB to start..."
+    - for i in {1..30}; do nc -z dbms 3306 && echo "✅ MariaDB is ready" && break || (echo "Waiting... ($i/30)" && sleep 1); done
+    - echo "Creating test user..."
+    - mysql -h dbms -u root -prootpassword -e "CREATE USER IF NOT EXISTS 'api-test'@'%' IDENTIFIED BY 'testpassword'; GRANT ALL PRIVILEGES ON my_invoice_test.* TO 'api-test'@'%'; FLUSH PRIVILEGES;"
     - npm install
     - npm run test:integration:cov
   allow_failure: false
@@ -102,7 +106,11 @@ e2e-testing-job:
         path: coverage/cobertura-coverage.xml
   coverage: '/Statements\s*: \d+\.\d+/'
   script:
-    - sleep 5  # Wait for MariaDB service to start
+    - apt-get update -qq && apt-get install -y netcat-traditional mysql-client
+    - echo "Waiting for MariaDB to start..."
+    - for i in {1..30}; do nc -z dbms 3306 && echo "✅ MariaDB is ready" && break || (echo "Waiting... ($i/30)" && sleep 1); done
+    - echo "Creating test user..."
+    - mysql -h dbms -u root -prootpassword -e "CREATE USER IF NOT EXISTS 'api-test'@'%' IDENTIFIED BY 'testpassword'; GRANT ALL PRIVILEGES ON my_invoice_test.* TO 'api-test'@'%'; FLUSH PRIVILEGES;"
     - npm install
     - npm run test:e2e:cov
   allow_failure: false

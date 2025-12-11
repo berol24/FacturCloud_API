@@ -67,6 +67,8 @@ integration-testing-job:
     - echo "Creating test user..."
     - mysql -h dbms -u root -prootpassword -e "CREATE USER IF NOT EXISTS 'api-test'@'%' IDENTIFIED BY 'testpassword'; GRANT ALL PRIVILEGES ON my_invoice_test.* TO 'api-test'@'%'; FLUSH PRIVILEGES;"
     - npm install
+    - echo "Initializing test database..."
+    - npm run db:test:init
     - npm run test:integration:cov
   allow_failure: false
 
@@ -112,5 +114,7 @@ e2e-testing-job:
     - echo "Creating test user..."
     - mysql -h dbms -u root -prootpassword -e "CREATE USER IF NOT EXISTS 'api-test'@'%' IDENTIFIED BY 'testpassword'; GRANT ALL PRIVILEGES ON my_invoice_test.* TO 'api-test'@'%'; FLUSH PRIVILEGES;"
     - npm install
+    - echo "Initializing test database..."
+    - npm run db:test:init
     - npm run test:e2e:cov
   allow_failure: false

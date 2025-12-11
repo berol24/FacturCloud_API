@@ -160,7 +160,7 @@ deploy-job:
   image: alpine:latest
   variables:
     VPS_USER: myinvoice
-    VPS_IP: prof.glassworks-playground.fr
+    VPS_IP: groupe10.glassworks-playground.fr
   script:
     - chmod og= $SSH_PRIVATE_KEY
     - apk update && apk add openssh-client

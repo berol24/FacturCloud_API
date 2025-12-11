@@ -61,7 +61,7 @@ integration-testing-job:
         path: coverage/cobertura-coverage.xml
   coverage: '/Statements\s*: \d+\.\d+/'
   script:
-    - apt-get update -qq && apt-get install -y netcat-traditional mysql-client
+    - apt-get update -qq && apt-get install -y netcat-traditional mariadb-client
     - echo "Waiting for MariaDB to start..."
     - for i in {1..30}; do nc -z dbms 3306 && echo "✅ MariaDB is ready" && break || (echo "Waiting... ($i/30)" && sleep 1); done
     - echo "Creating test user..."
@@ -106,7 +106,7 @@ e2e-testing-job:
         path: coverage/cobertura-coverage.xml
   coverage: '/Statements\s*: \d+\.\d+/'
   script:
-    - apt-get update -qq && apt-get install -y netcat-traditional mysql-client
+    - apt-get update -qq && apt-get install -y netcat-traditional mariadb-client
     - echo "Waiting for MariaDB to start..."
     - for i in {1..30}; do nc -z dbms 3306 && echo "✅ MariaDB is ready" && break || (echo "Waiting... ($i/30)" && sleep 1); done
     - echo "Creating test user..."

@@ -28,7 +28,11 @@
     "typeorm": "npx typeorm-ts-node-commonjs -d src/data-source.ts",
     "migration:generate": "npm run typeorm migration:generate",
     "migration:run": "npm run typeorm migration:run",
-    "migration:revert": "npm run typeorm migration:revert"
+    "migration:revert": "npm run typeorm migration:revert",
+    "migrate:generate:auto": "typeorm-ts-node-commonjs migration:generate -d ./src/migrations/setup.ts",
+    "migrate:generate:manual": "typeorm-ts-node-commonjs migration:create -d ./src/migrations/setup.ts",
+    "migrate:dev": "typeorm-ts-node-commonjs migration:run -d ./src/migrations/setup.ts",
+    "migrate:prod": "typeorm-ts-node-commonjs migration:run -d ./dist/migrations/setup.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

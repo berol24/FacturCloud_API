@@ -45,7 +45,8 @@ describe('Article Service - Integration Tests', () => {
         clientId: testClient.id,
       };
 
-      const article = await articleService.create(createDto);
+      const articles = await articleService.create(createDto);
+      const article = Array.isArray(articles) ? articles[0] : articles;
 
       expect(article.nom).toEqual('Article Intégration 1');
       expect(article.code).toEqual('ART-INT-001');
@@ -66,7 +67,8 @@ describe('Article Service - Integration Tests', () => {
         clientId: testClient.id,
       };
 
-      const article = await articleService.create(createDto);
+      const articles = await articleService.create(createDto);
+      const article = Array.isArray(articles) ? articles[0] : articles;
 
       expect(article.nom).toEqual('Article Décimal');
       expect(article.prix_unitaire).toEqual('25.5');
@@ -84,7 +86,8 @@ describe('Article Service - Integration Tests', () => {
         clientId: undefined,
       };
 
-      const article = await articleService.create(createDto);
+      const articles = await articleService.create(createDto);
+      const article = Array.isArray(articles) ? articles[0] : articles;
 
       expect(article.nom).toEqual('Article No Client');
       expect(article.client).toBeNull();

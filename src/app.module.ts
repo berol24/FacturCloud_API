@@ -21,7 +21,7 @@ Logger.log(`Database schema synchronization is ${SHOULD_SYNC ? 'ENABLED' : 'DISA
       password: process.env.DB_PASSWORD || 'rootpassword',
       database: process.env.DB_DATABASE || 'my_invoice',
       entities: APP_ENTITIES,
-      synchronize: SHOULD_SYNC,
+      synchronize: false,
     }),
     ArticleModule,
     FactureModule,

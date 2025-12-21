@@ -14,6 +14,12 @@ async function bootstrap() {
     logger: new ConsoleLogger('MyInvoice'),
   });
 
+  // Enable CORS for Angular frontend
+  app.enableCors({
+    origin: 'http://localhost:4200',
+    credentials: true,
+  });
+
   // Request logging
   app.use(requestLogMiddleware());
 

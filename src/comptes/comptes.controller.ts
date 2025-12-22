@@ -1,0 +1,149 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Req,
+  BadRequestException,
+  ParseIntPipe,
+} from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ComptesService } from './comptes.service';
+import { CreateCompteDto } from '../dto/create-compte.dto';
+import { UpdateCompteDto } from '../dto/update-compte.dto';
+import { Request } from 'express';
+
+@ApiTags('Comptes')
+@Controller('comptes')
+// @UseGuards(JwtAuthGuard) // ⚠️ DÉSACTIVÉ pour tests locaux
+// @ApiBearerAuth('JWT-auth')
+export class ComptesController {
+  constructor(private readonly comptesService: ComptesService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get all comptes with filters and pagination' })
+  @ApiQuery({ name: 'page', required: false, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, example: 10 })
+  @ApiQuery({ name: 'search', required: false, description: 'Search in raison sociale' })
+  @ApiQuery({ name: 'ville', required: false, description: 'Filter by ville' })
+  @ApiQuery({ name: 'actif', required: false, type: Boolean, description: 'Filter by actif status' })
+  @ApiResponse({ status: 200, description: 'List of comptes' })
+  async findAll(
+    @Req() req: Request & { user?: any },
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+    @Query('search') search?: string,
+    @Query('ville') ville?: string,
+    @Query('actif') actif?: string,
+  ) {
+    const user = req.user;
+    // ⚠️ MODE TEST : Pas de vérification d'auth
+    const clientId = this.getClientId(user);
+
+    const actifBool = actif === 'true' ? true : actif === 'false' ? false : undefined;
+
+    return this.comptesService.findAll(
+      clientId,
+      page ? +page : 1,
+      limit ? +limit : 10,
+      search,
+      ville,
+      actifBool,
+    );
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a compte by ID' })
+  @ApiResponse({ status: 200, description: 'Compte details' })
+  @ApiResponse({ status: 404, description: 'Compte not found' })
+  async findOne(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
+    const user = req.user;
+    // ⚠️ MODE TEST : Pas de vérification d'auth
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.findOne(id, clientId);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new compte' })
+  @ApiResponse({ status: 201, description: 'Compte created successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
+  async create(@Req() req: Request & { user?: any }, @Body() createCompteDto: CreateCompteDto) {
+    const user = req.user;
+    
+    // ⚠️ MODE TEST : Skip authentication check
+    if (!user) {
+      console.log('⚠️ MODE TEST: Création sans authentification');
+      return this.comptesService.create(createCompteDto);
+    }
+
+    // Non-admin users can only create for their own client
+    if (!user.isSaasAdmin) {
+      const clientId = this.getClientId(user);
+      if (createCompteDto.clientId !== clientId) {
+        throw new BadRequestException('You are not allowed to create compte for this client');
+      }
+    }
+
+    return this.comptesService.create(createCompteDto);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a compte' })
+  @ApiResponse({ status: 200, description: 'Compte updated successfully' })
+  @ApiResponse({ status: 404, description: 'Compte not found' })
+  async update(
+    @Req() req: Request & { user?: any },
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateCompteDto: UpdateCompteDto,
+  ) {
+    const user = req.user;
+    // ⚠️ MODE TEST : Pas de vérification d'auth
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.update(id, clientId, updateCompteDto);
+  }
+
+  @Patch(':id/toggle-actif')
+  @ApiOperation({ summary: 'Toggle actif status of a compte' })
+  @ApiResponse({ status: 200, description: 'Compte actif status toggled' })
+  @ApiResponse({ status: 404, description: 'Compte not found' })
+  async toggleActif(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
+    const user = req.user;
+    // ⚠️ MODE TEST : Pas de vérification d'auth
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.toggleActif(id, clientId);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a compte' })
+  @ApiResponse({ status: 200, description: 'Compte deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Compte not found' })
+  async remove(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
+    const user = req.user;
+    // ⚠️ MODE TEST : Pas de vérification d'auth
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.remove(id, clientId);
+  }
+
+  private getClientId(user: any): number {
+    // ⚠️ MODE TEST : Si pas d'user authentifié, utiliser clientId=1
+    if (!user) {
+      console.log('⚠️ MODE TEST: Utilisation du clientId=1 par défaut');
+      return 1;
+    }
+    
+    // Un user appartient à UN seul client via ClientUser
+    if (user.clients && user.clients.length > 0) {
+      return user.clients[0].clientId;
+    }
+    throw new BadRequestException('User has no associated client');
+  }
+}

@@ -2,28 +2,29 @@ import { Controller, Get, Query, UseGuards, Req, UnauthorizedException } from '@
 import { ApiOperation, ApiResponse, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { DashboardService } from './dashboard.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { Request } from 'express';
+import type { Request } from 'express';
 
 @ApiTags('dashboard')
 @Controller('dashboard')
-// @UseGuards(JwtAuthGuard)  // TODO: Réactiver après les tests
-// @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth('JWT-auth')
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get dashboard data (stats + charts + recent invoices) - TEST MODE: pass clientId as query param' })
-  @ApiResponse({ status: 200, description: 'Dashboard payload filtered by clientId' })
-  @ApiResponse({ status: 400, description: 'clientId is required' })
+  @ApiOperation({ summary: 'Get dashboard data (stats + charts + recent invoices)' })
+  @ApiResponse({ status: 200, description: 'Dashboard payload filtered by clientId from JWT' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getDashboard(
-    @Query('clientId') clientIdParam?: string,
+    @Req() req: Request,
     @Query('limit') limit?: string,
   ) {
-    // Mode test : accepter clientId depuis query param
-    const clientId = clientIdParam ? Number.parseInt(clientIdParam, 10) : 1; // Default à 1 (Bollore)
-    
+    const user: any = (req as any).user;
+    const rawClientId = user?.clientId ?? user?.clients?.[0]?.id ?? user?.userId;
+    const clientId = Number(rawClientId);
+
     if (!Number.isFinite(clientId)) {
-      throw new UnauthorizedException('Invalid clientId');
+      throw new UnauthorizedException('Invalid or missing clientId in token');
     }
 
     const parsedLimit = limit ? Number.parseInt(limit, 10) : undefined;

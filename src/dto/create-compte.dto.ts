@@ -48,6 +48,11 @@ export class CreateCompteDto {
   @IsNotEmpty()
   pays: string;
 
+  @ApiProperty({ example: '+33123456789', description: 'Téléphone (optionnel)', required: false })
+  @IsString()
+  @IsOptional()
+  telephone?: string;
+
   @ApiProperty({ example: 'Commentaires sur le compte', description: 'Commentaire (optionnel)', required: false })
   @IsString()
   @IsOptional()

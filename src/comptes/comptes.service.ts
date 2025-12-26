@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like } from 'typeorm';
 import { Compte } from '../entities/Compte';
 import { Client } from '../entities/Client';
+import { ContactCompte } from '../entities/ContactCompte';
+import { Facture } from '../entities/Facture';
 import { CreateCompteDto } from '../dto/create-compte.dto';
 import { UpdateCompteDto } from '../dto/update-compte.dto';
 
@@ -13,6 +15,10 @@ export class ComptesService {
     private readonly compteRepository: Repository<Compte>,
     @InjectRepository(Client)
     private readonly clientRepository: Repository<Client>,
+    @InjectRepository(ContactCompte)
+    private readonly contactCompteRepository: Repository<ContactCompte>,
+    @InjectRepository(Facture)
+    private readonly factureRepository: Repository<Facture>,
   ) {}
 
   async findAll(
@@ -57,7 +63,11 @@ export class ComptesService {
   async findOne(id: number, clientId: number) {
     const compte = await this.compteRepository.findOne({
       where: { id, client: { id: clientId } },
-      relations: ['client'],
+      relations: ['client', 'contacts', 'factures'],
+      order: {
+        contacts: { created_at: 'DESC' as any },
+        factures: { date_emission: 'DESC' as any },
+      },
     });
 
     if (!compte) {
@@ -102,5 +112,52 @@ export class ComptesService {
     const compte = await this.findOne(id, clientId);
     await this.compteRepository.remove(compte);
     return { message: `Compte with ID ${id} has been deleted` };
+  }
+
+  async getContacts(compteId: number, clientId: number) {
+    const compte = await this.compteRepository.findOne({
+      where: { id: compteId, client: { id: clientId } },
+      relations: ['contacts'],
+    });
+
+    if (!compte) {
+      throw new NotFoundException(`Compte with ID ${compteId} not found`);
+    }
+
+    return compte.contacts;
+  }
+
+  async addContact(
+    compteId: number,
+    clientId: number,
+    contactData: { nom: string; email: string; telephone: string },
+  ) {
+    const compte = await this.compteRepository.findOne({
+      where: { id: compteId, client: { id: clientId } },
+    });
+
+    if (!compte) {
+      throw new NotFoundException(`Compte with ID ${compteId} not found`);
+    }
+
+    const contact = this.contactCompteRepository.create({
+      ...contactData,
+      compte,
+    });
+
+    return this.contactCompteRepository.save(contact);
+  }
+
+  async getFactures(compteId: number, clientId: number) {
+    const compte = await this.compteRepository.findOne({
+      where: { id: compteId, client: { id: clientId } },
+      relations: ['factures'],
+    });
+
+    if (!compte) {
+      throw new NotFoundException(`Compte with ID ${compteId} not found`);
+    }
+
+    return compte.factures;
   }
 }

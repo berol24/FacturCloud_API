@@ -133,6 +133,43 @@ export class ComptesController {
     return this.comptesService.remove(id, clientId);
   }
 
+  @Get(':id/contacts')
+  @ApiOperation({ summary: 'Get all contacts for a compte' })
+  @ApiResponse({ status: 200, description: 'List of contacts for the compte' })
+  @ApiResponse({ status: 404, description: 'Compte not found' })
+  async getContacts(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
+    const user = req.user;
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.getContacts(id, clientId);
+  }
+
+  @Post(':id/contacts')
+  @ApiOperation({ summary: 'Add a contact to a compte' })
+  @ApiResponse({ status: 201, description: 'Contact added successfully' })
+  @ApiResponse({ status: 404, description: 'Compte not found' })
+  async addContact(
+    @Req() req: Request & { user?: any },
+    @Param('id', ParseIntPipe) id: number,
+    @Body() contactData: { nom: string; email: string; telephone: string },
+  ) {
+    const user = req.user;
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.addContact(id, clientId, contactData);
+  }
+
+  @Get(':id/factures')
+  @ApiOperation({ summary: 'Get all factures for a compte' })
+  @ApiResponse({ status: 200, description: 'List of factures for the compte' })
+  @ApiResponse({ status: 404, description: 'Compte not found' })
+  async getFactures(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
+    const user = req.user;
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.getFactures(id, clientId);
+  }
+
   private getClientId(user: any): number {
     // ⚠️ MODE TEST : Si pas d'user authentifié, utiliser clientId=1
     if (!user) {

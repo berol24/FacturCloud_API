@@ -7,6 +7,7 @@ import { ArticleModule } from './articles/article.module';
 import { FactureModule } from './factures/facture.module';
 import { PaiementModule } from './paiements/paiement.module';
 import { AuthModule } from './auth/auth.module';
+import { ClientModule } from './clients/client.module'; 
 import { APP_ENTITIES } from './app.entities';
 
 const SHOULD_SYNC = process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
@@ -26,7 +27,8 @@ Logger.log(`Database schema synchronization is ${SHOULD_SYNC ? 'ENABLED' : 'DISA
     ArticleModule,
     FactureModule,
     PaiementModule,
-    AuthModule
+    AuthModule,
+    ClientModule, 
   ],
   controllers: [AppController],
   providers: [AppService],

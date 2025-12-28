@@ -6,6 +6,7 @@ import * as bcrypt from 'bcryptjs';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { SignOptions } from 'jsonwebtoken';
 import { jwtConstants } from './constants';
+import { RegisterDto } from '../dto/register.dto'
 
 @Injectable()
 export class AuthService {
@@ -28,6 +29,27 @@ export class AuthService {
       return { id: user.id, email: user.email, isSaasAdmin: user.isSaasAdmin, clients };
     }
     return null;
+  }
+
+
+  // Inscription d'un nouvel utilisateur
+  async register(registerDto: RegisterDto) {
+    const existingUser = await this.usersRepository.findOne({ where: { email: registerDto.email } });
+    if (existingUser) {
+      throw new BadRequestException('Email already exists');
+    }
+
+    const passwordHash = await bcrypt.hash(registerDto.password, 10);
+    const user = this.usersRepository.create({
+      ...registerDto,
+      passwordHash,
+      actif: true, // Actif par défaut
+    });
+
+    await this.usersRepository.save(user);
+    
+    // On connecte l'utilisateur directement après l'inscription
+    return this.login(user);
   }
 
   async login(user: any) {

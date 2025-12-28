@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsBoolean, IsNumber, IsOptional, Length } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class CreateCompteDto {
   @ApiProperty({ example: 1, description: 'Client ID' })
+  @Type(() => Number)
   @IsNumber()
   @IsNotEmpty()
   clientId: number;
@@ -60,5 +62,6 @@ export class CreateCompteDto {
 
   @ApiProperty({ example: true, description: 'Compte actif ou non' })
   @IsBoolean()
-  actif: boolean;
+  @IsOptional()
+  actif?: boolean;
 }

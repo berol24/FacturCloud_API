@@ -7,6 +7,7 @@ import { FactureModule } from './factures/facture.module';
 import { PaiementModule } from './paiements/paiement.module';
 import { AuthModule } from './auth/auth.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ComptesModule } from './comptes/comptes.module';
 import { ClientModule } from './clients/client.module';
 import { APP_ENTITIES } from './app.entities';
 
@@ -32,6 +33,7 @@ Logger.log(
     PaiementModule,
     AuthModule,
     DashboardModule,
+    ComptesModule,
     ClientModule,
   ],
   controllers: [AppController],

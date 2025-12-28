@@ -15,6 +15,12 @@ async function bootstrap() {
     logger: new ConsoleLogger('MyInvoice'),
   });
 
+  // Enable CORS for Angular frontend
+  app.enableCors({
+    origin: 'http://localhost:4200',
+    credentials: true,
+  });
+
   // Middleware pour logger chaque requête
   app.use(requestLogMiddleware());
 
@@ -47,9 +53,6 @@ async function bootstrap() {
     extraModels: [LoginDto, RefreshDto, LogoutDto, CreateArticleDto, CreateFactureDto],
   });
   SwaggerModule.setup('docs', app, document);
-
-  // ✅ Activer CORS pour Angular
-  app.enableCors({ origin: 'http://localhost:4200', credentials: true });
 
   // Démarrage du serveur
   await app.listen(process.env.PORT ?? 3000);

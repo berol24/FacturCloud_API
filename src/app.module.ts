@@ -2,16 +2,19 @@ import { Logger, Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { dataSourceOptions } from './data-source';
 import { ArticleModule } from './articles/article.module';
 import { FactureModule } from './factures/facture.module';
 import { PaiementModule } from './paiements/paiement.module';
 import { AuthModule } from './auth/auth.module';
-import { ClientModule } from './clients/client.module'; 
+import { DashboardModule } from './dashboard/dashboard.module';
+import { ClientModule } from './clients/client.module';
 import { APP_ENTITIES } from './app.entities';
 
-const SHOULD_SYNC = process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
-Logger.log(`Database schema synchronization is ${SHOULD_SYNC ? 'ENABLED' : 'DISABLED'}`);
+const SHOULD_SYNC =
+  process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test';
+Logger.log(
+  `Database schema synchronization is ${SHOULD_SYNC ? 'ENABLED' : 'DISABLED'}`,
+);
 
 @Module({
   imports: [
@@ -28,7 +31,8 @@ Logger.log(`Database schema synchronization is ${SHOULD_SYNC ? 'ENABLED' : 'DISA
     FactureModule,
     PaiementModule,
     AuthModule,
-    ClientModule, 
+    DashboardModule,
+    ClientModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,0 +1,35 @@
+import { Controller, Get, Query, UseGuards, Req, UnauthorizedException } from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { DashboardService } from './dashboard.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import type { Request } from 'express';
+
+@ApiTags('dashboard')
+@Controller('dashboard')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth('JWT-auth')
+export class DashboardController {
+  constructor(private readonly dashboardService: DashboardService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get dashboard data (stats + charts + recent invoices)' })
+  @ApiResponse({ status: 200, description: 'Dashboard payload filtered by clientId from JWT' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getDashboard(
+    @Req() req: Request,
+    @Query('limit') limit?: string,
+  ) {
+    const user: any = (req as any).user;
+    const rawClientId = user?.clientId ?? user?.clients?.[0]?.id ?? user?.userId;
+    const clientId = Number(rawClientId);
+
+    if (!Number.isFinite(clientId)) {
+      throw new UnauthorizedException('Invalid or missing clientId in token');
+    }
+
+    const parsedLimit = limit ? Number.parseInt(limit, 10) : undefined;
+    return this.dashboardService.getDashboard(clientId, {
+      recentInvoicesLimit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
+    });
+  }
+}

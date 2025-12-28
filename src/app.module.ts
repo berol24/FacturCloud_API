@@ -7,6 +7,7 @@ import { FactureModule } from './factures/facture.module';
 import { PaiementModule } from './paiements/paiement.module';
 import { AuthModule } from './auth/auth.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ClientModule } from './clients/client.module';
 import { APP_ENTITIES } from './app.entities';
 
 const SHOULD_SYNC =
@@ -31,6 +32,7 @@ Logger.log(
     PaiementModule,
     AuthModule,
     DashboardModule,
+    ClientModule,
   ],
   controllers: [AppController],
   providers: [AppService],

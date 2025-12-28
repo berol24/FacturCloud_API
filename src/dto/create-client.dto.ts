@@ -1,68 +1,96 @@
-import { IsNotEmpty, IsEmail, IsString, MinLength, IsOptional, IsBoolean, Length, Matches } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsEmail,
+  IsString,
+  MinLength,
+  IsOptional,
+  IsBoolean,
+  Length,
+  Matches,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateClientDto {
-  @ApiProperty({ example: 'Bollore' })
+  // ========== INFORMATIONS USER ==========
+  @ApiProperty({ example: 'Jean' })
   @IsNotEmpty()
   @IsString()
+  @MinLength(2)
+  prenom: string;
+
+  @ApiProperty({ example: 'Dupont' })
+  @IsNotEmpty()
+  @IsString()
+  @MinLength(2)
   nom: string;
 
-  @ApiProperty({ example: 'contact@bollore.com' })
+  @ApiProperty({ example: 'jean.dupont@example.com' })
   @IsNotEmpty()
   @IsEmail()
-  email: string;
+  userEmail: string; // email du User
 
-  @ApiProperty({ example: 'SecurePassword123!', description: 'Mot de passe du compte' })
+  @ApiProperty({ example: 'SecurePassword123!' })
   @IsNotEmpty()
   @IsString()
   @MinLength(8)
   password: string;
 
-  @ApiProperty({ example: true, description: 'Indique si le client peut éditer des factures', required: false })
+  // ========== INFORMATIONS CLIENT ==========
+  @ApiProperty({ example: 'Entreprise Dupont SARL' })
+  @IsNotEmpty()
+  @IsString()
+  nomClient: string;
+
+  @ApiProperty({ example: 'contact@entreprise-dupont.com', required: false })
+  @IsOptional()
+  @IsEmail()
+  clientEmail?: string; // email du Client
+
+  @ApiProperty({ example: true, required: false })
   @IsOptional()
   @IsBoolean()
   editeur_facture?: boolean;
 
-  @ApiProperty({ example: '12345678901234', description: 'Numéro SIRET à 14 chiffres', required: false })
+  @ApiProperty({ example: '12345678901234', required: false })
   @IsOptional()
   @IsString()
-  @Length(14, 14, { message: 'Le SIRET doit contenir exactement 14 chiffres' })
-  @Matches(/^\d{14}$/, { message: 'Le SIRET doit contenir uniquement des chiffres' })
+  @Length(14, 14)
+  @Matches(/^\d{14}$/)
   siret?: string;
 
-  @ApiProperty({ example: 'Bollore SAS', description: 'Raison sociale de l\'entreprise', required: false })
+  @ApiProperty({ example: 'Dupont SARL', required: false })
   @IsOptional()
   @IsString()
   raison_sociale?: string;
 
-  @ApiProperty({ example: '25 Rue de la République', description: 'Première ligne d\'adresse', required: false })
+  @ApiProperty({ example: '25 Rue de la République', required: false })
   @IsOptional()
   @IsString()
   adresse_ligne1?: string;
 
-  @ApiProperty({ example: 'Bâtiment A', description: 'Complément d\'adresse', required: false })
+  @ApiProperty({ example: 'Bâtiment A', required: false })
   @IsOptional()
   @IsString()
   adresse_ligne2?: string;
 
-  @ApiProperty({ example: '75001', description: 'Code postal', required: false })
+  @ApiProperty({ example: '75001', required: false })
   @IsOptional()
   @IsString()
-  @Length(5, 5, { message: 'Le code postal doit contenir 5 chiffres' })
-  @Matches(/^\d{5}$/, { message: 'Le code postal doit contenir uniquement des chiffres' })
+  @Length(5, 5)
+  @Matches(/^\d{5}$/)
   code_postal?: string;
 
-  @ApiProperty({ example: 'Paris', description: 'Ville', required: false })
+  @ApiProperty({ example: 'Paris', required: false })
   @IsOptional()
   @IsString()
   ville?: string;
 
-  @ApiProperty({ example: 'France', description: 'Pays', required: false })
+  @ApiProperty({ example: 'France', required: false })
   @IsOptional()
   @IsString()
   pays?: string;
 
-  @ApiProperty({ example: 'Client VIP', description: 'Commentaire ou notes', required: false })
+  @ApiProperty({ example: 'Client VIP', required: false })
   @IsOptional()
   @IsString()
   commentaire?: string;

@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get } from '@nestjs/common';
+import { Controller, Post, Body, Get, Query } from '@nestjs/common';
 import { ClientService } from './client.service';
 import { CreateClientDto } from '../dto/create-client.dto';
 import { ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
@@ -16,8 +16,15 @@ export class ClientController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all clients' })
-  async findAll() {
+  @ApiOperation({ summary: 'Get all clients or find by SIRET or search' })
+  async findAll(@Query('siret') siret?: string, @Query('search') search?: string) {
+    if (siret) {
+      const found = await this.clientService.findBySiret(siret);
+      return found ? [found] : [];
+    }
+    if (search) {
+      return this.clientService.search(search);
+    }
     return this.clientService.findAll();
   }
 }

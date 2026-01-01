@@ -83,4 +83,22 @@ export class ClientService {
   findAll() {
     return this.clientsRepository.find();
   }
+
+  async findBySiret(siret: string): Promise<Client | null> {
+    if (!siret) return null;
+    const found = await this.clientsRepository.findOne({ where: { siret } });
+    return found || null;
+  }
+
+  async search(query: string): Promise<Client[]> {
+    if (!query || query.length < 2) return [];
+    const searchTerm = `%${query}%`;
+    return this.clientsRepository
+      .createQueryBuilder('client')
+      .where('client.siret LIKE :search', { search: searchTerm })
+      .orWhere('client.raison_sociale LIKE :search', { search: searchTerm })
+      .orWhere('client.nom LIKE :search', { search: searchTerm })
+      .limit(10)
+      .getMany();
+  }
 }

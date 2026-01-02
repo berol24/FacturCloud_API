@@ -6,8 +6,8 @@ import type { Request } from 'express';
 
 @ApiTags('dashboard')
 @Controller('dashboard')
-// @UseGuards(JwtAuthGuard) // ⚠️ DÉSACTIVÉ pour tests locaux
-// @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth('JWT-auth')
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 

@@ -45,19 +45,18 @@ describe('Client Service - Integration Tests', () => {
     });
 
     it('should not allow duplicate emails', async () => {
-      const timestamp = Date.now();
+      const ts = Date.now();
       const createDto = {
         prenom: 'Test',
         nom: 'Duplicate',
-        userEmail: `user-dup-${timestamp}@test.com`,
+        userEmail: `user-dup-${ts}@test.com`,
         password: 'TestPassword123!',
         nomClient: 'Client Dup',
-        clientEmail: `duplicate-${timestamp}@client.com`,
+        clientEmail: `duplicate-${ts}@client.com`,
         editeur_facture: true,
       } as any;
 
       await clientService.create(createDto);
-
       await expect(clientService.create(createDto)).rejects.toThrow();
     });
   });

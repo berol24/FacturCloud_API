@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConflictException } from '@nestjs/common';
 import { ClientService } from './client.service';
 import { Client } from '../entities/Client';
 import { User } from '../entities/User';
@@ -66,20 +67,21 @@ describe('ClientService', () => {
         userEmail: 'jean.dupont@example.com',
         password: 'SecurePassword123!',
         nomClient: 'Entreprise Dupont SARL',
+        clientEmail: 'contact@dupont.com',
         editeur_facture: true,
       };
-      
+
       const mockUser = { id: 1, email: createDto.userEmail, prenom: createDto.prenom, nom: createDto.nom };
-      const mockClient = { id: 1, nom: createDto.nomClient };
+      const mockClient = { id: 1, nom: createDto.nomClient, email: createDto.clientEmail, editeur_facture: true };
       const mockClientUser = { id: 1, user: mockUser, client: mockClient };
 
       mockUserRepository.findOne.mockResolvedValue(null);
       mockUserRepository.create.mockReturnValue(mockUser);
       mockUserRepository.save.mockResolvedValue(mockUser);
-      
+
       mockClientRepository.create.mockReturnValue(mockClient);
       mockClientRepository.save.mockResolvedValue(mockClient);
-      
+
       mockClientUserRepository.create.mockReturnValue(mockClientUser);
       mockClientUserRepository.save.mockResolvedValue(mockClientUser);
 
@@ -110,11 +112,11 @@ describe('ClientService', () => {
         password: 'SecurePassword123!',
         nomClient: 'Entreprise Dupont SARL',
       };
-      
+
       const existingUser = { id: 1, email: createDto.userEmail };
       mockUserRepository.findOne.mockResolvedValue(existingUser);
 
-      await expect(service.create(createDto as any)).rejects.toThrow();
+      await expect(service.create(createDto as any)).rejects.toThrow(ConflictException);
       expect(mockUserRepository.findOne).toHaveBeenCalledWith({ where: { email: createDto.userEmail } });
     });
   });

@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Req, BadRequestException, UseGuards, HttpCode } from '@nestjs/common';
+import { Controller, Post, Body, Get, Req, BadRequestException, UseGuards, HttpCode, Param, ParseIntPipe } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { FactureService } from './facture.service';
 import { CreateFactureDto } from '../dto/create-facture.dto';
@@ -53,5 +53,14 @@ export class FactureController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   findAll() {
     return this.service.findAll();
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get a single invoice by ID' })
+  @ApiResponse({ status: 200, description: 'Invoice details' })
+  @ApiResponse({ status: 404, description: 'Invoice not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.service.findOne(id);
   }
 }

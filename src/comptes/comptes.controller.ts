@@ -11,17 +11,19 @@ import {
   Req,
   BadRequestException,
   ParseIntPipe,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiQuery, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { ComptesService } from './comptes.service';
 import { CreateCompteDto } from '../dto/create-compte.dto';
 import { UpdateCompteDto } from '../dto/update-compte.dto';
 import { Request } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @ApiTags('Comptes')
 @Controller('comptes')
-// @UseGuards(JwtAuthGuard) // ⚠️ DÉSACTIVÉ pour tests locaux
-// @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth('JWT-auth')
 export class ComptesController {
   constructor(private readonly comptesService: ComptesService) {}
 

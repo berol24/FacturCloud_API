@@ -26,25 +26,35 @@ describe('Client Service - Integration Tests', () => {
 
   describe('Create', () => {
     it('should create a client successfully', async () => {
+      const ts = Date.now();
       const createDto = {
-        nom: 'Client Intégration',
-        email: `test-int-${Date.now()}@client.com`,
+        prenom: 'User',
+        nom: 'Test',
+        userEmail: `user-int-${ts}@test.com`,
+        password: 'TestPassword123!',
+        nomClient: 'Client Intégration',
+        clientEmail: `test-int-${ts}@client.com`,
         editeur_facture: true,
-      };
+      } as any;
 
-      const client = await clientService.create(createDto);
+      const result = await clientService.create(createDto);
 
-      expect(client.nom).toEqual('Client Intégration');
-      expect(client.email).toEqual(createDto.email);
-      expect(client.editeur_facture).toBe(true);
+      expect(result.client.nom).toEqual('Client Intégration');
+      expect(result.client.email).toEqual(createDto.clientEmail);
+      expect(result.client.editeur_facture).toBe(true);
     });
 
     it('should not allow duplicate emails', async () => {
+      const ts = Date.now();
       const createDto = {
-        nom: 'Client Dup',
-        email: `duplicate@client.com`,
+        prenom: 'Test',
+        nom: 'Duplicate',
+        userEmail: `user-dup-${ts}@test.com`,
+        password: 'TestPassword123!',
+        nomClient: 'Client Dup',
+        clientEmail: `duplicate-${ts}@client.com`,
         editeur_facture: true,
-      };
+      } as any;
 
       await clientService.create(createDto);
 

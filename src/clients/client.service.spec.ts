@@ -2,14 +2,32 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ClientService } from './client.service';
 import { Client } from '../entities/Client';
+import { User } from '../entities/User';
+import { ClientUser } from '../entities/ClientUser';
 import { BadRequestException } from '@nestjs/common';
 
 describe('ClientService', () => {
   let service: ClientService;
   let mockClientRepository: any;
+  let mockUserRepository: any;
+  let mockClientUserRepository: any;
 
   beforeEach(async () => {
     mockClientRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      findOne: jest.fn(),
+    };
+
+    mockUserRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      findOne: jest.fn(),
+    };
+
+    mockClientUserRepository = {
       create: jest.fn(),
       save: jest.fn(),
       find: jest.fn(),
@@ -22,6 +40,14 @@ describe('ClientService', () => {
         {
           provide: getRepositoryToken(Client),
           useValue: mockClientRepository,
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: mockUserRepository,
+        },
+        {
+          provide: getRepositoryToken(ClientUser),
+          useValue: mockClientUserRepository,
         },
       ],
     }).compile();

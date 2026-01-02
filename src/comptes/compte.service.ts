@@ -19,9 +19,34 @@ export class CompteService {
   }
 
   async findBySiret(siret: string): Promise<Compte | null> {
-    if (!siret) return null;
+    if (!siret) {
+      console.log('[COMPTE SERVICE] findBySiret: SIRET vide');
+      return null;
+    }
+    console.log('[COMPTE SERVICE] Recherche compte avec SIRET:', siret);
     const found = await this.compteRepo.findOne({ where: { siret } });
+    console.log('[COMPTE SERVICE] Résultat recherche:', found ? `Compte trouvé (ID: ${found.id})` : 'Aucun compte trouvé');
+    if (found) {
+      console.log('[COMPTE SERVICE] Détails compte:', {
+        id: found.id,
+        siret: found.siret,
+        destinataire_facture: found.destinataire_facture,
+        raison_sociale: found.raison_sociale
+      });
+    }
     return found || null;
+  }
+
+  async search(query: string): Promise<Compte[]> {
+    if (!query || query.length < 2) return [];
+    const searchTerm = `%${query}%`;
+    return this.compteRepo
+      .createQueryBuilder('compte')
+      .where('compte.siret LIKE :search', { search: searchTerm })
+      .orWhere('compte.raison_sociale LIKE :search', { search: searchTerm })
+      .orWhere('compte.destinataire_facture LIKE :search', { search: searchTerm })
+      .limit(10)
+      .getMany();
   }
 
   async create(createDto: CreateCompteDto): Promise<Compte> {

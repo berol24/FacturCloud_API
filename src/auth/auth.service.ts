@@ -89,16 +89,24 @@ export class AuthService {
   }
 
   async refreshTokens(userId: number, refreshToken: string) {
-    const user = await this.usersRepository.findOne({ where: { id: userId } });
+    // ✅ Charger l'utilisateur avec ses relations clientUsers
+    const user = await this.usersRepository.findOne({ 
+      where: { id: userId },
+      relations: ['clientUsers', 'clientUsers.client']
+    });
     if (!user || !user.currentHashedRefreshToken) throw new UnauthorizedException();
     const matches = await bcrypt.compare(refreshToken, user.currentHashedRefreshToken);
     if (!matches) throw new UnauthorizedException();
+    
+    // ✅ Construire les claims clients
+    const clients = (user.clientUsers || []).map(cu => ({ clientId: cu.client?.id, role: cu.role }));
     
     // ✅ Créer un nouveau access token avec type 'access' et durée courte
     const accessPayload = { 
       sub: user.id, 
       email: user.email, 
       isSaasAdmin: user.isSaasAdmin,
+      clients: clients, // ✅ Inclure les clients dans le token
       type: 'access' // ✅ Marqueur du type de token
     };
     const access_token = this.jwtService.sign(accessPayload, {

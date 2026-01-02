@@ -29,14 +29,50 @@ export class ComptesService {
     ville?: string,
     actif?: boolean,
   ) {
+    // ✅ Si recherche, utiliser QueryBuilder pour chercher dans plusieurs champs
+    if (search) {
+      const searchTerm = `%${search}%`;
+      const queryBuilder = this.compteRepository
+        .createQueryBuilder('compte')
+        .leftJoinAndSelect('compte.client', 'client')
+        .where('client.id = :clientId', { clientId });
+
+      // Rechercher dans siret, raison_sociale et destinataire_facture
+      queryBuilder.andWhere(
+        '(compte.siret LIKE :search OR compte.raison_sociale LIKE :search OR compte.destinataire_facture LIKE :search)',
+        { search: searchTerm }
+      );
+
+      if (actif !== undefined) {
+        queryBuilder.andWhere('compte.actif = :actif', { actif });
+      }
+
+      if (ville) {
+        queryBuilder.andWhere('compte.ville LIKE :ville', { ville: `%${ville}%` });
+      }
+
+      const [data, total] = await queryBuilder
+        .skip((page - 1) * limit)
+        .take(limit)
+        .orderBy('compte.created_at', 'DESC')
+        .getManyAndCount();
+
+      console.log(`[COMPTES SERVICE] Recherche "${search}" - ${total} résultat(s) trouvé(s)`);
+
+      return {
+        data,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
+    }
+
+    // Sans recherche, utiliser la méthode standard
     const where: any = { client: { id: clientId } };
 
     if (actif !== undefined) {
       where.actif = actif;
-    }
-
-    if (search) {
-      where.raison_sociale = Like(`%${search}%`);
     }
 
     if (ville) {

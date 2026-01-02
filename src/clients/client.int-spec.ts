@@ -57,7 +57,6 @@ describe('Client Service - Integration Tests', () => {
       } as any;
 
       await clientService.create(createDto);
-
       await expect(clientService.create(createDto)).rejects.toThrow();
     });
   });

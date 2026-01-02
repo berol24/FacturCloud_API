@@ -1,10 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConflictException } from '@nestjs/common';
 import { ClientService } from './client.service';
 import { Client } from '../entities/Client';
 import { User } from '../entities/User';
 import { ClientUser } from '../entities/ClientUser';
-import { ConflictException } from '@nestjs/common';
 
 describe('ClientService', () => {
   let service: ClientService;

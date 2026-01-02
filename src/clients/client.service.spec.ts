@@ -90,7 +90,16 @@ describe('ClientService', () => {
       expect(mockUserRepository.save).toHaveBeenCalled();
       expect(mockClientRepository.create).toHaveBeenCalled();
       expect(mockClientRepository.save).toHaveBeenCalled();
-      expect(result).toEqual(mockClient);
+      expect(result).toEqual({
+        client: mockClient,
+        user: {
+          id: mockUser.id,
+          prenom: createDto.prenom,
+          nom: createDto.nom,
+          email: createDto.userEmail,
+        },
+        message: 'Client et utilisateur créés avec succès',
+      });
     });
 
     it('should throw ConflictException if email already exists', async () => {

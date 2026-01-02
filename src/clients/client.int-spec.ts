@@ -30,6 +30,10 @@ describe('Client Service - Integration Tests', () => {
         nom: 'Client Intégration',
         email: `test-int-${Date.now()}@client.com`,
         editeur_facture: true,
+        userEmail: `user-int-${Date.now()}@test.com`,
+        password: 'TestPassword123!',
+        userNom: 'Test',
+        userPrenom: 'User',
       };
 
       const client = await clientService.create(createDto);
@@ -40,10 +44,15 @@ describe('Client Service - Integration Tests', () => {
     });
 
     it('should not allow duplicate emails', async () => {
+      const timestamp = Date.now();
       const createDto = {
         nom: 'Client Dup',
-        email: `duplicate@client.com`,
+        email: `duplicate-${timestamp}@client.com`,
         editeur_facture: true,
+        userEmail: `user-dup-${timestamp}@test.com`,
+        password: 'TestPassword123!',
+        userNom: 'Duplicate',
+        userPrenom: 'Test',
       };
 
       await clientService.create(createDto);

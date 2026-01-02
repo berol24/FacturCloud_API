@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, UseGuards, Req, HttpCode, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Body, Get, UseGuards, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { ArticleService } from './article.service';
 import { CreateArticleDto } from '../dto/create-article.dto';
@@ -12,7 +12,6 @@ export class ArticleController {
   constructor(private readonly service: ArticleService) {}
 
   @Post()
-  @HttpCode(201)
   @ApiOperation({ summary: 'Create a new article' })
   @ApiBody({
     description: 'Article creation data',
@@ -34,11 +33,6 @@ export class ArticleController {
   @ApiResponse({ status: 400, description: 'Invalid input data' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   create(@Req() req: any, @Body() dto: CreateArticleDto) {
-    // Validate enum values for unite
-    const validUnites = ['unite', 'heure', 'kg', 'lot', 'service'];
-    if (!validUnites.includes(dto.unite)) {
-      throw new BadRequestException(`Invalid unite. Must be one of: ${validUnites.join(', ')}`);
-    }
     // optionally check that user can create article for clientId
     return this.service.create(dto);
   }

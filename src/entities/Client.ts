@@ -10,41 +10,14 @@ export class Client {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ type: 'varchar', length: 255 })
+  @Column({ length: 255 })
   nom: string;
 
-  @Column({ type: 'varchar', length: 255, unique: true })
+  @Column({ length: 255, unique: true })
   email: string;
 
-  @Column({ type: 'boolean', default: false })
+  @Column({ type: 'boolean' })
   editeur_facture: boolean;
-
-  // Informations légales et administratives
-  @Column({ type: 'varchar', length: 14, nullable: true })
-  siret: string | null;
-
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  raison_sociale: string | null;
-
-  // Adresse complète
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  adresse_ligne1: string | null;
-
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  adresse_ligne2: string | null;
-
-  @Column({ type: 'varchar', length: 20, nullable: true })
-  code_postal: string | null;
-
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  ville: string | null;
-
-  @Column({ type: 'varchar', length: 100, nullable: true, default: 'France' })
-  pays: string | null;
-
-  // Informations complémentaires
-  @Column({ type: 'text', nullable: true })
-  commentaire: string | null;
 
   @CreateDateColumn()
   created_at: Date;

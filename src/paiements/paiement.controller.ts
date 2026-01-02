@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Param, UseGuards, HttpCode, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { PaiementService } from './paiement.service';
 import { CreatePaiementDto } from '../dto/create-paiement.dto';
@@ -11,16 +11,10 @@ export class PaiementController {
   constructor(private readonly service: PaiementService) {}
 
   @Post()
-  @HttpCode(201)
   @ApiOperation({ summary: 'Create a new payment' })
   @ApiBody({ type: CreatePaiementDto })
   @ApiResponse({ status: 201, description: 'Payment created successfully' })
   async create(@Body() createDto: CreatePaiementDto) {
-    // Validate enum values
-    const validMoyens = ['cheque', 'virement', 'carte', 'autre'];
-    if (!validMoyens.includes(createDto.moyen)) {
-      throw new BadRequestException(`Invalid moyen. Must be one of: ${validMoyens.join(', ')}`);
-    }
     return this.service.create(createDto);
   }
 

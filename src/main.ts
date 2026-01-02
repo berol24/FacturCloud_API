@@ -10,29 +10,20 @@ import { CreateFactureDto } from './dto/create-facture.dto';
 import { requestLogMiddleware } from './utils/requestLog.middleware';
 
 async function bootstrap() {
-  // Création de l'application Nest
   const app = await NestFactory.create(AppModule, {
     logger: new ConsoleLogger('MyInvoice'),
   });
 
-  // Enable CORS for Angular frontend
-  app.enableCors({
-    origin: 'http://localhost:4200',
-    credentials: true,
-  });
-
-  // Middleware pour logger chaque requête
+  // Request logging
   app.use(requestLogMiddleware());
 
-  // Validation globale des DTOs
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true,             // supprime les propriétés non présentes dans le DTO
-      forbidNonWhitelisted: true,  // renvoie une erreur si des propriétés non autorisées sont présentes
-      transform: true,             // transforme les types automatiquement (ex: string → number)
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
     }),
   );
-
   // Swagger / OpenAPI setup
   const config = new DocumentBuilder()
     .setTitle('My Invoice API')
@@ -53,10 +44,7 @@ async function bootstrap() {
     extraModels: [LoginDto, RefreshDto, LogoutDto, CreateArticleDto, CreateFactureDto],
   });
   SwaggerModule.setup('docs', app, document);
-
-  // Démarrage du serveur
   await app.listen(process.env.PORT ?? 3000);
-  console.log(`🚀 Server running on http://localhost:${process.env.PORT ?? 3000}`);
 }
 
 bootstrap();

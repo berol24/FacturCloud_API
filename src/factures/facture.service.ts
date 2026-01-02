@@ -55,15 +55,4 @@ export class FactureService {
       relations: ['client', 'compte', 'factureArticles'],
     });
   }
-
-  async findOne(id: number) {
-    const facture = await this.factureRepo.findOne({
-      where: { id },
-      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
-    });
-    if (!facture) {
-      throw new BadRequestException(`Facture with ID ${id} not found`);
-    }
-    return facture;
-  }
 }

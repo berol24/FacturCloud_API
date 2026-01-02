@@ -8,4 +8,14 @@ export class AppController {
   getHello(): string {
     return this.appService.getHello();
   }
+
+  @Get('info')
+  getInfo(): object {
+    return {
+      status: 'ok',
+      message: 'API MyInvoice en ligne et fonctionnelle',
+      timestamp: new Date().toISOString(),
+      environment: process.env.NODE_ENV || 'development',
+    };
+  }
 }

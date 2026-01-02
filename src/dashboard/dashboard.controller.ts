@@ -17,11 +17,15 @@ export class DashboardController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getDashboard(
     @Req() req: Request,
+    @Query('clientId') queryClientId?: string,
     @Query('limit') limit?: string,
   ) {
     const user: any = (req as any).user;
-    const rawClientId = user?.clientId ?? user?.clients?.[0]?.id ?? user?.userId ?? 1; // ⚠️ Défaut à 1 pour tests
+    // Priorité : 1) Query param, 2) JWT user, 3) Défaut 1 pour tests
+    const rawClientId = queryClientId ?? user?.clientId ?? user?.clients?.[0]?.clientId ?? user?.userId ?? 1;
     const clientId = Number(rawClientId);
+
+    console.log('📊 Dashboard request - clientId:', clientId, 'source:', queryClientId ? 'query' : 'jwt');
 
     // ⚠️ MODE TEST : Ne pas rejeter si pas de clientId
     // if (!Number.isFinite(clientId)) {

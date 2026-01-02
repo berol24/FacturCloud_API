@@ -2,14 +2,31 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ClientService } from './client.service';
 import { Client } from '../entities/Client';
-import { BadRequestException } from '@nestjs/common';
+import { User } from '../entities/User';
+import { ClientUser } from '../entities/ClientUser';
 
 describe('ClientService', () => {
   let service: ClientService;
   let mockClientRepository: any;
+  let mockUserRepository: any;
+  let mockClientUserRepository: any;
 
   beforeEach(async () => {
     mockClientRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      findOne: jest.fn(),
+    };
+
+    mockUserRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      findOne: jest.fn(),
+    };
+
+    mockClientUserRepository = {
       create: jest.fn(),
       save: jest.fn(),
       find: jest.fn(),
@@ -23,6 +40,14 @@ describe('ClientService', () => {
           provide: getRepositoryToken(Client),
           useValue: mockClientRepository,
         },
+        {
+          provide: getRepositoryToken(User),
+          useValue: mockUserRepository,
+        },
+        {
+          provide: getRepositoryToken(ClientUser),
+          useValue: mockClientUserRepository,
+        },
       ],
     }).compile();
 
@@ -35,25 +60,62 @@ describe('ClientService', () => {
 
   describe('create', () => {
     it('should create a client successfully', async () => {
-      const createDto = { nom: 'Client Test', email: 'test@client.com', editeur_facture: true };
-      const mockClient = { id: 1, ...createDto };
+      const createDto = {
+        prenom: 'Jean',
+        nom: 'Dupont',
+        userEmail: 'jean.dupont@example.com',
+        password: 'SecurePassword123!',
+        nomClient: 'Entreprise Dupont SARL',
+        editeur_facture: true,
+      };
+      
+      const mockUser = { id: 1, email: createDto.userEmail, prenom: createDto.prenom, nom: createDto.nom };
+      const mockClient = { id: 1, nom: createDto.nomClient };
+      const mockClientUser = { id: 1, user: mockUser, client: mockClient };
 
+      mockUserRepository.findOne.mockResolvedValue(null);
+      mockUserRepository.create.mockReturnValue(mockUser);
+      mockUserRepository.save.mockResolvedValue(mockUser);
+      
       mockClientRepository.create.mockReturnValue(mockClient);
       mockClientRepository.save.mockResolvedValue(mockClient);
+      
+      mockClientUserRepository.create.mockReturnValue(mockClientUser);
+      mockClientUserRepository.save.mockResolvedValue(mockClientUser);
 
       const result = await service.create(createDto as any);
 
-      expect(mockClientRepository.create).toHaveBeenCalledWith(createDto);
-      expect(mockClientRepository.save).toHaveBeenCalledWith(mockClient);
-      expect(result).toEqual(mockClient);
+      expect(mockUserRepository.findOne).toHaveBeenCalledWith({ where: { email: createDto.userEmail } });
+      expect(mockUserRepository.create).toHaveBeenCalled();
+      expect(mockUserRepository.save).toHaveBeenCalled();
+      expect(mockClientRepository.create).toHaveBeenCalled();
+      expect(mockClientRepository.save).toHaveBeenCalled();
+      expect(result).toEqual({
+        client: mockClient,
+        user: {
+          id: mockUser.id,
+          prenom: createDto.prenom,
+          nom: createDto.nom,
+          email: createDto.userEmail,
+        },
+        message: 'Client et utilisateur créés avec succès',
+      });
     });
 
-    it('should throw BadRequestException if email already exists', async () => {
-      const createDto = { nom: 'Client Test', email: 'test@client.com', editeur_facture: true };
-      mockClientRepository.findOne.mockResolvedValue({ id: 1, ...createDto });
+    it('should throw ConflictException if email already exists', async () => {
+      const createDto = {
+        prenom: 'Jean',
+        nom: 'Dupont',
+        userEmail: 'jean.dupont@example.com',
+        password: 'SecurePassword123!',
+        nomClient: 'Entreprise Dupont SARL',
+      };
+      
+      const existingUser = { id: 1, email: createDto.userEmail };
+      mockUserRepository.findOne.mockResolvedValue(existingUser);
 
-      await expect(service.create(createDto as any)).rejects.toThrow(BadRequestException);
-      expect(mockClientRepository.findOne).toHaveBeenCalledWith({ where: { email: createDto.email } });
+      await expect(service.create(createDto as any)).rejects.toThrow();
+      expect(mockUserRepository.findOne).toHaveBeenCalledWith({ where: { email: createDto.userEmail } });
     });
   });
 

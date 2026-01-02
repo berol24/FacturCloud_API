@@ -21,13 +21,16 @@ export class ClientService {
   ) {}
 
   async create(createClientDto: CreateClientDto) {
-    // 1️⃣ Vérifier si l'email du user existe déjà
-    const existingUser = await this.usersRepository.findOne({ 
-      where: { email: createClientDto.userEmail } 
-    });
-    if (existingUser) {
-      throw new ConflictException('Cet email utilisateur est déjà utilisé');
-    }
+    try {
+      console.log('📥 Données reçues:', JSON.stringify(createClientDto, null, 2));
+      
+      // 1️⃣ Vérifier si l'email du user existe déjà
+      const existingUser = await this.usersRepository.findOne({ 
+        where: { email: createClientDto.userEmail } 
+      });
+      if (existingUser) {
+        throw new ConflictException('Cet email utilisateur est déjà utilisé');
+      }
 
     // 2️⃣ Hash du mot de passe
     const hashedPassword = await bcrypt.hash(createClientDto.password, 10);
@@ -78,7 +81,11 @@ export class ClientService {
       },
       message: 'Client et utilisateur créés avec succès',
     };
+  } catch (error) {
+    console.error('❌ Erreur lors de la création du client:', error);
+    throw error;
   }
+}
 
   findAll() {
     return this.clientsRepository.find();

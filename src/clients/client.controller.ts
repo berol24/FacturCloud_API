@@ -20,7 +20,7 @@ import {
   ApiTags,
   ApiParam 
 } from '@nestjs/swagger';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'; // À décommenter si vous avez ce guard
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @ApiTags('Clients')
 @Controller('clients')
@@ -54,7 +54,7 @@ export class ClientController {
    * 🆕 Créer un sous-utilisateur (Admin seulement)
    */
   @Post('users')
-  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ 
     summary: 'Ajouter un nouvel utilisateur à l\'organisation (Admin uniquement)',
@@ -79,8 +79,7 @@ export class ClientController {
   @ApiResponse({ status: 403, description: 'Accès interdit - Seul un Admin peut créer des utilisateurs' })
   @ApiResponse({ status: 409, description: 'Cet email est déjà utilisé' })
   async addUser(@Request() req, @Body() createSubUserDto: CreateSubUserDto) {
-    // req.user.userId doit provenir du token JWT décodé
-    // Si vous n'avez pas encore de guard, vous pouvez temporairement utiliser un userId en dur pour tester
+    // req.user doit provenir du JWT décodé par le Guard
     const adminUserId = req.user?.userId || req.user?.id;
     
     if (!adminUserId) {
@@ -94,7 +93,7 @@ export class ClientController {
    * 🆕 Lister tous les utilisateurs de l'organisation
    */
   @Get('users')
-  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ 
     summary: 'Lister tous les utilisateurs de l\'organisation',
@@ -140,7 +139,7 @@ export class ClientController {
    * 🆕 Supprimer un utilisateur (Admin seulement)
    */
   @Delete('users/:id')
-  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ 
     summary: 'Supprimer un utilisateur de l\'organisation (Admin uniquement)',

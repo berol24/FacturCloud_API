@@ -184,6 +184,53 @@ export class ComptesService {
     return this.contactCompteRepository.save(contact);
   }
 
+  async updateContact(
+    compteId: number,
+    contactId: number,
+    clientId: number,
+    contactData: { nom?: string; email?: string; telephone?: string },
+  ) {
+    const compte = await this.compteRepository.findOne({
+      where: { id: compteId, client: { id: clientId } },
+    });
+
+    if (!compte) {
+      throw new NotFoundException(`Compte with ID ${compteId} not found`);
+    }
+
+    const contact = await this.contactCompteRepository.findOne({
+      where: { id: contactId, compte: { id: compteId } },
+    });
+
+    if (!contact) {
+      throw new NotFoundException(`Contact with ID ${contactId} not found`);
+    }
+
+    Object.assign(contact, contactData);
+    return this.contactCompteRepository.save(contact);
+  }
+
+  async deleteContact(compteId: number, contactId: number, clientId: number) {
+    const compte = await this.compteRepository.findOne({
+      where: { id: compteId, client: { id: clientId } },
+    });
+
+    if (!compte) {
+      throw new NotFoundException(`Compte with ID ${compteId} not found`);
+    }
+
+    const contact = await this.contactCompteRepository.findOne({
+      where: { id: contactId, compte: { id: compteId } },
+    });
+
+    if (!contact) {
+      throw new NotFoundException(`Contact with ID ${contactId} not found`);
+    }
+
+    await this.contactCompteRepository.remove(contact);
+    return { message: `Contact with ID ${contactId} has been deleted` };
+  }
+
   async getFactures(compteId: number, clientId: number) {
     const compte = await this.compteRepository.findOne({
       where: { id: compteId, client: { id: clientId } },

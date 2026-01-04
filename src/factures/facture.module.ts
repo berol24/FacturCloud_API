@@ -5,12 +5,29 @@ import { Facture } from '../entities/Facture';
 import { Client } from '../entities/Client';
 import { Compte } from '../entities/Compte';
 import { FactureArticle } from '../entities/FactureArticle';
+import { Article } from '../entities/Article';
+import { EventLog } from '../entities/EventLog';
+import { FacturXMeta } from '../entities/FacturXMeta';
+import { Conditions } from '../entities/Conditions';
+import { Paiement } from '../entities/Paiement';
+import { User } from '../entities/User';
 import { FactureService } from './facture.service';
 import { FactureController } from './facture.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Facture, Client, Compte, FactureArticle]),
+    TypeOrmModule.forFeature([
+      Facture, 
+      Client, 
+      Compte, 
+      FactureArticle,
+      Article,
+      EventLog,
+      FacturXMeta,
+      Conditions,
+      Paiement,
+      User
+    ]),
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'change_this_in_env',
     }),

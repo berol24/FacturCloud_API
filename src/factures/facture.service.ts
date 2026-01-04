@@ -5,6 +5,12 @@ import { Facture } from '../entities/Facture';
 import { Client } from '../entities/Client';
 import { Compte } from '../entities/Compte';
 import { FactureArticle } from '../entities/FactureArticle';
+import { Article } from '../entities/Article';
+import { EventLog } from '../entities/EventLog';
+import { FacturXMeta } from '../entities/FacturXMeta';
+import { Conditions } from '../entities/Conditions';
+import { Paiement } from '../entities/Paiement';
+import { User } from '../entities/User';
 import { CreateFactureDto } from '../dto/create-facture.dto';
 
 @Injectable()
@@ -18,6 +24,18 @@ export class FactureService {
     private readonly compteRepo: Repository<Compte>,
     @InjectRepository(FactureArticle)
     private readonly factureArticleRepo: Repository<FactureArticle>,
+    @InjectRepository(Article)
+    private readonly articleRepo: Repository<Article>,
+    @InjectRepository(EventLog)
+    private readonly eventLogRepo: Repository<EventLog>,
+    @InjectRepository(FacturXMeta)
+    private readonly facturXMetaRepo: Repository<FacturXMeta>,
+    @InjectRepository(Conditions)
+    private readonly conditionsRepo: Repository<Conditions>,
+    @InjectRepository(Paiement)
+    private readonly paiementRepo: Repository<Paiement>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
   ) {}
 
   async create(createDto: CreateFactureDto) {
@@ -131,8 +149,51 @@ export class FactureService {
     // ✅ Gérer les articles si fournis
     if (createDto.articles && Array.isArray(createDto.articles) && createDto.articles.length > 0) {
       for (const articleDto of createDto.articles) {
+        // Récupérer l'article si articleId est fourni, sinon créer un nouvel article
+        let article: Article | null = null;
+        
+        if (articleDto.articleId) {
+          // Si articleId est fourni, récupérer l'article existant
+          article = await this.articleRepo.findOne({ where: { id: articleDto.articleId } });
+          if (article) {
+            // ✅ Mettre à jour l'article existant avec le nouveau prix et TVA
+            article.prix_unitaire = articleDto.prix_unitaire || article.prix_unitaire;
+            article.tva = articleDto.tva || article.tva;
+            // Optionnel : mettre à jour le nom si la description change
+            if (articleDto.description && articleDto.description !== article.nom) {
+              article.nom = articleDto.description;
+            }
+            article = await this.articleRepo.save(article);
+            console.log(`[FACTURE SERVICE] ✅ Article existant mis à jour lors de la création: ID=${article.id}, prix_unitaire=${article.prix_unitaire}, tva=${article.tva}`);
+          } else {
+            console.warn(`Article with ID ${articleDto.articleId} not found, will create a new article`);
+          }
+        }
+        
+        // Si l'article n'existe pas, créer un nouvel article dans la table Article
+        if (!article && articleDto.description) {
+          // Générer un code unique pour le nouvel article
+          const code = `AUTO-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+          
+          // Créer le nouvel article
+          article = this.articleRepo.create({
+            client: client, // Lier au client de la facture
+            nom: articleDto.description,
+            code: code,
+            unite: 'unite', // Valeur par défaut, peut être ajustée
+            prix_unitaire: articleDto.prix_unitaire || '0',
+            tva: articleDto.tva || '20',
+            actif: true
+          });
+          
+          article = await this.articleRepo.save(article);
+          console.log(`[FACTURE SERVICE] ✅ Nouvel article créé dans la table Article: ID=${article.id}, nom="${article.nom}"`);
+        }
+        
+        // Créer le FactureArticle et le lier à l'article (s'il existe)
         const factureArticle = this.factureArticleRepo.create({
           facture: savedFacture,
+          article: article || undefined, // Lier l'article si créé ou trouvé
           description: articleDto.description || '',
           quantite: articleDto.quantite || '1',
           prix_unitaire: articleDto.prix_unitaire || '0',
@@ -142,26 +203,27 @@ export class FactureService {
           total_ligne_ttc: articleDto.total_ligne_ttc || '0',
         });
         await this.factureArticleRepo.save(factureArticle);
+        console.log(`[FACTURE SERVICE] ✅ FactureArticle créé avec articleId=${article?.id || 'NULL'}`);
       }
     }
 
     // Retourner la facture avec toutes ses relations
     return this.factureRepo.findOne({
       where: { id: savedFacture.id },
-      relations: ['client', 'compte', 'factureArticles'],
+      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
     });
   }
 
   findAll() {
     return this.factureRepo.find({
-      relations: ['client', 'compte', 'factureArticles'],
+      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
     });
   }
 
   findByClientId(clientId: number) {
     return this.factureRepo.find({
       where: { client: { id: clientId } },
-      relations: ['client', 'compte', 'factureArticles'],
+      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
     });
   }
 
@@ -175,6 +237,7 @@ export class FactureService {
       .leftJoinAndSelect('facture.client', 'client')
       .leftJoinAndSelect('facture.compte', 'compte')
       .leftJoinAndSelect('facture.factureArticles', 'factureArticles')
+      .leftJoinAndSelect('factureArticles.article', 'article')
       .where('client.id IN (:...clientIds)', { clientIds })
       .getMany();
   }
@@ -189,7 +252,7 @@ export class FactureService {
   findByNumeroFacture(numeroFacture: string) {
     return this.factureRepo.findOne({
       where: { numero_facture: numeroFacture },
-      relations: ['client', 'compte', 'factureArticles'],
+      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
     });
   }
 
@@ -271,9 +334,10 @@ export class FactureService {
 
     // Gérer les articles si fournis
     if (updateDto.articles && Array.isArray(updateDto.articles)) {
-      // Récupérer les articles existants
+      // Récupérer les articles existants avec la relation article
       const existingArticles = await this.factureArticleRepo.find({
         where: { facture: { id: facture.id } },
+        relations: ['article'],
       });
 
       // Créer un map des IDs existants pour mise à jour
@@ -303,6 +367,32 @@ export class FactureService {
             const totalTva = totalHt * (tva / 100);
             const totalTtc = totalHt + totalTva;
             
+            // Mettre à jour l'article lié si articleId est fourni
+            let linkedArticle: Article | null = null;
+            if (articleDto.articleId) {
+              linkedArticle = await this.articleRepo.findOne({ where: { id: articleDto.articleId } });
+              if (linkedArticle) {
+                existingArticle.article = linkedArticle;
+              } else {
+                console.warn(`Article with ID ${articleDto.articleId} not found, keeping existing article link`);
+              }
+            } else if (existingArticle.article) {
+              // Si pas d'articleId dans le DTO mais qu'un article est déjà lié, utiliser celui-ci
+              linkedArticle = existingArticle.article;
+            }
+            
+            // ✅ Mettre à jour l'Article lié si présent (prix unitaire et TVA)
+            if (linkedArticle) {
+              linkedArticle.prix_unitaire = price.toString();
+              linkedArticle.tva = tva.toString();
+              // Optionnel : mettre à jour le nom si la description change
+              if (articleDto.description && articleDto.description !== linkedArticle.nom) {
+                linkedArticle.nom = articleDto.description;
+              }
+              await this.articleRepo.save(linkedArticle);
+              console.log(`[FACTURE SERVICE] ✅ Article mis à jour: ID=${linkedArticle.id}, prix_unitaire=${price}, tva=${tva}`);
+            }
+            
             existingArticle.description = articleDto.description || '';
             existingArticle.quantite = qty.toString();
             existingArticle.prix_unitaire = price.toString();
@@ -321,8 +411,50 @@ export class FactureService {
           const totalTva = totalHt * (tva / 100);
           const totalTtc = totalHt + totalTva;
           
+          // Récupérer l'article si articleId est fourni, sinon créer un nouvel article
+          let article: Article | null = null;
+          
+          if (articleDto.articleId) {
+            // Si articleId est fourni, récupérer l'article existant
+            article = await this.articleRepo.findOne({ where: { id: articleDto.articleId } });
+            if (article) {
+              // ✅ Mettre à jour l'article existant avec le nouveau prix et TVA
+              article.prix_unitaire = price.toString();
+              article.tva = tva.toString();
+              // Optionnel : mettre à jour le nom si la description change
+              if (articleDto.description && articleDto.description !== article.nom) {
+                article.nom = articleDto.description;
+              }
+              article = await this.articleRepo.save(article);
+              console.log(`[FACTURE SERVICE] ✅ Article existant mis à jour: ID=${article.id}, prix_unitaire=${price}, tva=${tva}`);
+            } else {
+              console.warn(`Article with ID ${articleDto.articleId} not found, will create a new article`);
+            }
+          }
+          
+          // Si l'article n'existe pas, créer un nouvel article dans la table Article
+          if (!article && articleDto.description) {
+            // Générer un code unique pour le nouvel article
+            const code = `AUTO-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+            
+            // Créer le nouvel article
+            article = this.articleRepo.create({
+              client: facture.client, // Lier au client de la facture
+              nom: articleDto.description,
+              code: code,
+              unite: 'unite', // Valeur par défaut, peut être ajustée
+              prix_unitaire: price.toString(),
+              tva: tva.toString(),
+              actif: true
+            });
+            
+            article = await this.articleRepo.save(article);
+            console.log(`[FACTURE SERVICE] ✅ Nouvel article créé dans la table Article: ID=${article.id}, nom="${article.nom}"`);
+          }
+          
           const newArticle = this.factureArticleRepo.create({
             facture: facture,
+            article: article || undefined, // Lier l'article si créé ou trouvé
             description: articleDto.description || '',
             quantite: qty.toString(),
             prix_unitaire: price.toString(),
@@ -332,20 +464,21 @@ export class FactureService {
             total_ligne_ttc: totalTtc.toString(),
           });
           await this.factureArticleRepo.save(newArticle);
+          console.log(`[FACTURE SERVICE] ✅ FactureArticle créé avec articleId=${article?.id || 'NULL'}`);
         }
       }
     }
 
     return this.factureRepo.findOne({
       where: { id: updatedFacture.id },
-      relations: ['client', 'compte', 'factureArticles'],
+      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
     });
   }
 
   /**
    * Finaliser une facture (passer de brouillon à finalisé)
    */
-  async finalize(id: number) {
+  async finalize(id: number, userId?: number) {
     const facture = await this.factureRepo.findOne({
       where: { id },
       relations: ['client', 'compte', 'factureArticles'],
@@ -364,6 +497,9 @@ export class FactureService {
     facture.etat = 'finalise' as any;
     await this.factureRepo.save(facture);
 
+    // 📝 Enregistrer l'événement dans EventLog
+    await this.logEvent(facture.client, userId, 'Facture', facture.id, 'finalize', `Facture ${facture.numero_facture} finalisée`);
+
     console.log(`[FACTURE SERVICE] ✅ Facture ${id} finalisée`);
 
     return this.factureRepo.findOne({
@@ -375,7 +511,7 @@ export class FactureService {
   /**
    * Publier une facture (passer de finalisé à publié)
    */
-  async publish(id: number) {
+  async publish(id: number, userId?: number) {
     const facture = await this.factureRepo.findOne({
       where: { id },
       relations: ['client', 'compte', 'factureArticles'],
@@ -394,6 +530,12 @@ export class FactureService {
     facture.etat = 'publie' as any;
     await this.factureRepo.save(facture);
 
+    // 📝 Enregistrer l'événement dans EventLog
+    await this.logEvent(facture.client, userId, 'Facture', facture.id, 'publish', `Facture ${facture.numero_facture} publiée`);
+
+    // 📋 Créer les métadonnées Factur-X
+    await this.createFacturXMeta(facture);
+
     console.log(`[FACTURE SERVICE] ✅ Facture ${id} publiée`);
 
     return this.factureRepo.findOne({
@@ -405,7 +547,7 @@ export class FactureService {
   /**
    * Annuler une facture
    */
-  async cancel(id: number) {
+  async cancel(id: number, userId?: number) {
     const facture = await this.factureRepo.findOne({
       where: { id },
       relations: ['client', 'compte', 'factureArticles'],
@@ -419,11 +561,175 @@ export class FactureService {
     facture.etat = 'annule' as any;
     await this.factureRepo.save(facture);
 
+    // 📝 Enregistrer l'événement dans EventLog
+    await this.logEvent(facture.client, userId, 'Facture', facture.id, 'cancel', `Facture ${facture.numero_facture} annulée`);
+
     console.log(`[FACTURE SERVICE] ✅ Facture ${id} annulée`);
 
     return this.factureRepo.findOne({
       where: { id },
       relations: ['client', 'compte', 'factureArticles'],
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // MÉTHODES POUR LES TABLES AUXILIAIRES
+  // ═══════════════════════════════════════════════════════════════
+
+  /**
+   * Enregistrer un événement dans le journal (EventLog)
+   */
+  async logEvent(
+    client: Client | null | undefined,
+    userId: number | undefined,
+    entityType: 'Facture' | 'Article' | 'Compte' | 'PDF' | 'Paiement',
+    entityId: number,
+    action: 'create' | 'update' | 'finalize' | 'publish' | 'cancel' | 'download' | 'pay',
+    details?: string
+  ): Promise<EventLog> {
+    const eventLog = this.eventLogRepo.create({
+      client: client || undefined,
+      user: userId ? { id: userId } as User : undefined,
+      entity_type: entityType,
+      entity_id: entityId,
+      action: action,
+      details: details,
+      timestamp: new Date(),
+    });
+    
+    const saved = await this.eventLogRepo.save(eventLog);
+    console.log(`[EVENT LOG] 📝 ${action} sur ${entityType} #${entityId}`);
+    return saved;
+  }
+
+  /**
+   * Créer les métadonnées Factur-X lors de la publication
+   */
+  async createFacturXMeta(facture: Facture): Promise<FacturXMeta> {
+    const meta = this.facturXMetaRepo.create({
+      facture: facture,
+      profil: 'BASIC' as any,
+      json: JSON.stringify({
+        invoiceNumber: facture.numero_facture,
+        issueDate: facture.date_emission,
+        totalHT: facture.total_ht,
+        totalTVA: facture.total_tva,
+        totalTTC: facture.total_ttc,
+        seller: facture.client ? {
+          name: facture.client.raison_sociale || facture.client.nom,
+          siret: facture.client.siret,
+        } : null,
+        buyer: facture.compte ? {
+          name: facture.compte.destinataire_facture || facture.compte.raison_sociale,
+          siret: facture.compte.siret,
+        } : null,
+        generatedAt: new Date().toISOString(),
+      }),
+    });
+    
+    const saved = await this.facturXMetaRepo.save(meta);
+    console.log(`[FACTUR-X META] 📋 Métadonnées créées pour facture #${facture.id}`);
+    return saved;
+  }
+
+  /**
+   * Ajouter des conditions de paiement à une facture
+   */
+  async addConditions(factureId: number, description: string): Promise<Conditions> {
+    const facture = await this.factureRepo.findOne({ where: { id: factureId } });
+    if (!facture) {
+      throw new BadRequestException(`Facture with ID ${factureId} not found`);
+    }
+
+    const conditions = this.conditionsRepo.create({
+      facture: facture,
+      description: description,
+    });
+    
+    const saved = await this.conditionsRepo.save(conditions);
+    console.log(`[CONDITIONS] 📄 Conditions ajoutées à la facture #${factureId}`);
+    return saved;
+  }
+
+  /**
+   * Obtenir les conditions d'une facture
+   */
+  async getConditions(factureId: number): Promise<Conditions[]> {
+    return this.conditionsRepo.find({
+      where: { facture: { id: factureId } },
+    });
+  }
+
+  /**
+   * Supprimer une condition
+   */
+  async deleteCondition(conditionId: number): Promise<void> {
+    const condition = await this.conditionsRepo.findOne({
+      where: { id: conditionId },
+    });
+    if (!condition) {
+      throw new BadRequestException(`Condition with ID ${conditionId} not found`);
+    }
+    await this.conditionsRepo.remove(condition);
+    console.log(`[CONDITIONS] 🗑️ Condition #${conditionId} supprimée`);
+  }
+
+  /**
+   * Enregistrer un paiement pour une facture
+   */
+  async addPaiement(
+    factureId: number,
+    moyen: 'cheque' | 'virement' | 'carte' | 'autre',
+    montant: number,
+    reference: string,
+    userId?: number
+  ): Promise<Paiement> {
+    const facture = await this.factureRepo.findOne({ 
+      where: { id: factureId },
+      relations: ['client']
+    });
+    if (!facture) {
+      throw new BadRequestException(`Facture with ID ${factureId} not found`);
+    }
+
+    const paiement = this.paiementRepo.create({
+      facture: facture,
+      date: new Date(),
+      moyen: moyen as any,
+      montant: montant.toFixed(2),
+      reference: reference,
+    });
+    
+    const saved = await this.paiementRepo.save(paiement);
+    
+    // 📝 Enregistrer l'événement
+    await this.logEvent(facture.client, userId, 'Paiement', saved.id, 'pay', 
+      `Paiement de ${montant}€ par ${moyen} - Réf: ${reference}`);
+    
+    console.log(`[PAIEMENT] 💳 Paiement de ${montant}€ enregistré pour facture #${factureId}`);
+    return saved;
+  }
+
+  /**
+   * Obtenir les paiements d'une facture
+   */
+  async getPaiements(factureId: number): Promise<Paiement[]> {
+    return this.paiementRepo.find({
+      where: { facture: { id: factureId } },
+      order: { date: 'DESC' },
+    });
+  }
+
+  /**
+   * Obtenir le journal des événements pour un client
+   */
+  async getEventLogs(clientId?: number, limit: number = 50): Promise<EventLog[]> {
+    const where = clientId ? { client: { id: clientId } } : {};
+    return this.eventLogRepo.find({
+      where,
+      relations: ['client', 'user'],
+      order: { timestamp: 'DESC' },
+      take: limit,
     });
   }
 }

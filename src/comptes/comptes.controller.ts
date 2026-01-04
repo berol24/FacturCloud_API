@@ -13,10 +13,11 @@ import {
   ParseIntPipe,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiQuery, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiQuery, ApiTags, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { ComptesService } from './comptes.service';
 import { CreateCompteDto } from '../dto/create-compte.dto';
 import { UpdateCompteDto } from '../dto/update-compte.dto';
+import { CreateContactDto, UpdateContactDto } from '../dto/create-contact.dto';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -147,18 +148,83 @@ export class ComptesController {
   }
 
   @Post(':id/contacts')
-  @ApiOperation({ summary: 'Add a contact to a compte' })
-  @ApiResponse({ status: 201, description: 'Contact added successfully' })
-  @ApiResponse({ status: 404, description: 'Compte not found' })
+  @ApiOperation({ summary: 'Ajouter un contact à un compte' })
+  @ApiBody({
+    type: CreateContactDto,
+    description: 'Données du contact à créer',
+    examples: {
+      exemple1: {
+        summary: 'Contact complet',
+        value: {
+          nom: 'Jean Dupont',
+          email: 'jean.dupont@example.com',
+          telephone: '0601020304'
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 201, description: 'Contact ajouté avec succès' })
+  @ApiResponse({ status: 404, description: 'Compte non trouvé' })
   async addContact(
     @Req() req: Request & { user?: any },
     @Param('id', ParseIntPipe) id: number,
-    @Body() contactData: { nom: string; email: string; telephone: string },
+    @Body() contactData: CreateContactDto,
   ) {
     const user = req.user;
     const clientId = this.getClientId(user);
 
     return this.comptesService.addContact(id, clientId, contactData);
+  }
+
+  @Put(':id/contacts/:contactId')
+  @ApiOperation({ summary: 'Modifier un contact' })
+  @ApiBody({
+    type: UpdateContactDto,
+    description: 'Données du contact à modifier',
+    examples: {
+      exemple1: {
+        summary: 'Modifier le nom',
+        value: {
+          nom: 'Jean-Pierre Dupont'
+        }
+      },
+      exemple2: {
+        summary: 'Modifier tout',
+        value: {
+          nom: 'Jean-Pierre Dupont',
+          email: 'jp.dupont@example.com',
+          telephone: '0612345678'
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 200, description: 'Contact modifié avec succès' })
+  @ApiResponse({ status: 404, description: 'Contact non trouvé' })
+  async updateContact(
+    @Req() req: Request & { user?: any },
+    @Param('id', ParseIntPipe) id: number,
+    @Param('contactId', ParseIntPipe) contactId: number,
+    @Body() contactData: UpdateContactDto,
+  ) {
+    const user = req.user;
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.updateContact(id, contactId, clientId, contactData);
+  }
+
+  @Delete(':id/contacts/:contactId')
+  @ApiOperation({ summary: 'Supprimer un contact' })
+  @ApiResponse({ status: 200, description: 'Contact supprimé avec succès' })
+  @ApiResponse({ status: 404, description: 'Contact non trouvé' })
+  async deleteContact(
+    @Req() req: Request & { user?: any },
+    @Param('id', ParseIntPipe) id: number,
+    @Param('contactId', ParseIntPipe) contactId: number,
+  ) {
+    const user = req.user;
+    const clientId = this.getClientId(user);
+
+    return this.comptesService.deleteContact(id, contactId, clientId);
   }
 
   @Get(':id/factures')

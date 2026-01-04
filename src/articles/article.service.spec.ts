@@ -3,22 +3,50 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { ArticleService } from './article.service';
 import { Article } from '../entities/Article';
 import { Client } from '../entities/Client';
+import { HistoriqueArticle } from '../entities/HistoriqueArticle';
+import { User } from '../entities/User';
+import { FactureArticle } from '../entities/FactureArticle';
+import { Facture } from '../entities/Facture';
 import { BadRequestException } from '@nestjs/common';
 
 describe('ArticleService', () => {
   let service: ArticleService;
   let mockArticleRepository: any;
   let mockClientRepository: any;
+  let mockHistoriqueRepository: any;
+  let mockUserRepository: any;
+  let mockFactureArticleRepository: any;
+  let mockFactureRepository: any;
 
   beforeEach(async () => {
     mockArticleRepository = {
       create: jest.fn(),
       save: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
     };
 
     mockClientRepository = {
       findOne: jest.fn(),
+    };
+
+    mockHistoriqueRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+    };
+
+    mockUserRepository = {
+      findOne: jest.fn(),
+    };
+
+    mockFactureArticleRepository = {
+      find: jest.fn(),
+      save: jest.fn(),
+    };
+
+    mockFactureRepository = {
+      find: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -31,6 +59,22 @@ describe('ArticleService', () => {
         {
           provide: getRepositoryToken(Client),
           useValue: mockClientRepository,
+        },
+        {
+          provide: getRepositoryToken(HistoriqueArticle),
+          useValue: mockHistoriqueRepository,
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: mockUserRepository,
+        },
+        {
+          provide: getRepositoryToken(FactureArticle),
+          useValue: mockFactureArticleRepository,
+        },
+        {
+          provide: getRepositoryToken(Facture),
+          useValue: mockFactureRepository,
         },
       ],
     }).compile();
@@ -160,6 +204,7 @@ describe('ArticleService', () => {
       ];
 
       mockArticleRepository.find.mockResolvedValue(mockArticles);
+      mockFactureRepository.find.mockResolvedValue([]);
 
       const result = await service.findAll();
 

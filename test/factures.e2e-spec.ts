@@ -65,10 +65,10 @@ describe('Factures - E2E Tests', () => {
     await app.close();
   });
 
-  describe('POST /factures', () => {
+  describe('POST /invoices', () => {
     it('should create a new facture', async () => {
       const response = await request(app.getHttpServer())
-        .post('/factures')
+        .post('/invoices')
         .set('Authorization', `Bearer ${authToken}`)
         .send({
           numero_facture: `FAC-E2E-${Date.now()}`,
@@ -91,7 +91,7 @@ describe('Factures - E2E Tests', () => {
 
     it('should reject missing required fields', async () => {
       const response = await request(app.getHttpServer())
-        .post('/factures')
+        .post('/invoices')
         .set('Authorization', `Bearer ${authToken}`)
         .send({
           numero_facture: `FAC-E2E-${Date.now()}`,
@@ -103,7 +103,7 @@ describe('Factures - E2E Tests', () => {
 
     it('should reject request without JWT token', async () => {
       const response = await request(app.getHttpServer())
-        .post('/factures')
+        .post('/invoices')
         .send({
           numero_facture: `FAC-E2E-${Date.now()}`,
           type: 'facture',
@@ -119,10 +119,10 @@ describe('Factures - E2E Tests', () => {
     });
   });
 
-  describe('GET /factures', () => {
+  describe('GET /invoices', () => {
     it('should retrieve all factures', async () => {
       const response = await request(app.getHttpServer())
-        .get('/factures')
+        .get('/invoices')
         .set('Authorization', `Bearer ${authToken}`);
 
       expect(response.status).toBe(200);
@@ -131,7 +131,7 @@ describe('Factures - E2E Tests', () => {
 
     it('should reject GET without JWT token', async () => {
       const response = await request(app.getHttpServer())
-        .get('/factures');
+        .get('/invoices');
 
       expect(response.status).toBe(401);
     });

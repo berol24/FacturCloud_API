@@ -1,8 +1,28 @@
-import { Controller, Post, Body, Get, Query } from '@nestjs/common';
+import { 
+  Controller, 
+  Post, 
+  Body, 
+  Get, 
+  Query, 
+  Delete, 
+  Param, 
+  UseGuards, 
+  Request 
+} from '@nestjs/common';
 import { ClientService } from './client.service';
 import { CreateClientDto } from '../dto/create-client.dto';
-import { ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import { CreateSubUserDto } from '../dto/create-sub-user.dto';
+import { 
+  ApiOperation, 
+  ApiResponse, 
+  ApiBody, 
+  ApiBearerAuth, 
+  ApiTags,
+  ApiParam 
+} from '@nestjs/swagger';
+// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'; // À décommenter si vous avez ce guard
 
+@ApiTags('Clients')
 @Controller('clients')
 export class ClientController {
   constructor(private readonly clientService: ClientService) {}
@@ -26,5 +46,126 @@ export class ClientController {
       return this.clientService.search(search);
     }
     return this.clientService.findAll();
+  }
+
+  // ========== NOUVELLES ROUTES POUR LA GESTION DES UTILISATEURS ==========
+
+  /**
+   * 🆕 Créer un sous-utilisateur (Admin seulement)
+   */
+  @Post('users')
+  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @ApiBearerAuth()
+  @ApiOperation({ 
+    summary: 'Ajouter un nouvel utilisateur à l\'organisation (Admin uniquement)',
+    description: 'Permet à un administrateur de créer un nouvel utilisateur standard avec des identifiants de connexion'
+  })
+  @ApiBody({ type: CreateSubUserDto })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Utilisateur créé avec succès',
+    schema: {
+      example: {
+        id: 5,
+        prenom: 'Jean',
+        nom: 'Dupont',
+        email: 'jean.dupont@example.com',
+        role: 'Utilisateur',
+        clientId: 1,
+        message: 'Utilisateur créé avec succès'
+      }
+    }
+  })
+  @ApiResponse({ status: 403, description: 'Accès interdit - Seul un Admin peut créer des utilisateurs' })
+  @ApiResponse({ status: 409, description: 'Cet email est déjà utilisé' })
+  async addUser(@Request() req, @Body() createSubUserDto: CreateSubUserDto) {
+    // req.user.userId doit provenir du token JWT décodé
+    // Si vous n'avez pas encore de guard, vous pouvez temporairement utiliser un userId en dur pour tester
+    const adminUserId = req.user?.userId || req.user?.id;
+    
+    if (!adminUserId) {
+      throw new Error('Utilisateur non authentifié');
+    }
+
+    return this.clientService.createSubUser(adminUserId, createSubUserDto);
+  }
+
+  /**
+   * 🆕 Lister tous les utilisateurs de l'organisation
+   */
+  @Get('users')
+  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @ApiBearerAuth()
+  @ApiOperation({ 
+    summary: 'Lister tous les utilisateurs de l\'organisation',
+    description: 'Retourne la liste de tous les utilisateurs appartenant au même client que l\'admin connecté'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Liste des utilisateurs',
+    schema: {
+      example: [
+        {
+          id: 1,
+          prenom: 'Marie',
+          nom: 'Martin',
+          email: 'marie.martin@example.com',
+          role: 'Admin',
+          actif: true,
+          createdAt: '2024-01-15T10:30:00Z'
+        },
+        {
+          id: 5,
+          prenom: 'Jean',
+          nom: 'Dupont',
+          email: 'jean.dupont@example.com',
+          role: 'Utilisateur',
+          actif: true,
+          createdAt: '2024-01-20T14:22:00Z'
+        }
+      ]
+    }
+  })
+  async getUsers(@Request() req) {
+    const adminUserId = req.user?.userId || req.user?.id;
+    
+    if (!adminUserId) {
+      throw new Error('Utilisateur non authentifié');
+    }
+
+    return this.clientService.getClientUsers(adminUserId);
+  }
+
+  /**
+   * 🆕 Supprimer un utilisateur (Admin seulement)
+   */
+  @Delete('users/:id')
+  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @ApiBearerAuth()
+  @ApiOperation({ 
+    summary: 'Supprimer un utilisateur de l\'organisation (Admin uniquement)',
+    description: 'Permet à un administrateur de supprimer un utilisateur standard de son organisation'
+  })
+  @ApiParam({ name: 'id', description: 'ID de l\'utilisateur à supprimer', type: Number })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Utilisateur supprimé avec succès',
+    schema: {
+      example: {
+        message: 'Utilisateur supprimé avec succès',
+        deletedUserId: 5
+      }
+    }
+  })
+  @ApiResponse({ status: 403, description: 'Accès interdit - Action non autorisée' })
+  @ApiResponse({ status: 404, description: 'Utilisateur non trouvé' })
+  async removeUser(@Request() req, @Param('id') id: string) {
+    const adminUserId = req.user?.userId || req.user?.id;
+    
+    if (!adminUserId) {
+      throw new Error('Utilisateur non authentifié');
+    }
+
+    return this.clientService.removeSubUser(adminUserId, +id);
   }
 }

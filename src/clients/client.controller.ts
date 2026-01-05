@@ -80,8 +80,7 @@ export class ClientController {
   @ApiResponse({ status: 403, description: 'Accès interdit - Seul un Admin peut créer des utilisateurs' })
   @ApiResponse({ status: 409, description: 'Cet email est déjà utilisé' })
   async addUser(@Request() req, @Body() createSubUserDto: CreateSubUserDto) {
-    // req.user.userId doit provenir du token JWT décodé
-    // Si vous n'avez pas encore de guard, vous pouvez temporairement utiliser un userId en dur pour tester
+    // req.user doit provenir du JWT décodé par le Guard
     const adminUserId = req.user?.userId || req.user?.id || req.user?.sub;
     
     if (!adminUserId) {

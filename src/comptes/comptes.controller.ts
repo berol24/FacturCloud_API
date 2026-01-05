@@ -77,23 +77,46 @@ export class ComptesController {
   @ApiResponse({ status: 201, description: 'Compte created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid input' })
   async create(@Req() req: Request & { user?: any }, @Body() createCompteDto: CreateCompteDto) {
+    console.log('📥 [POST /comptes] Données reçues:', JSON.stringify(createCompteDto, null, 2));
+    console.log('📥 [POST /comptes] Type de clientId:', typeof createCompteDto.clientId);
+    console.log('📥 [POST /comptes] User:', req.user ? 'présent' : 'absent');
+    
     const user = req.user;
     
     // ⚠️ MODE TEST : Skip authentication check
     if (!user) {
       console.log('⚠️ MODE TEST: Création sans authentification');
-      return this.comptesService.create(createCompteDto);
-    }
-
-    // Non-admin users can only create for their own client
-    if (!user.isSaasAdmin) {
-      const clientId = this.getClientId(user);
-      if (createCompteDto.clientId !== clientId) {
-        throw new BadRequestException('You are not allowed to create compte for this client');
+      try {
+        const result = await this.comptesService.create(createCompteDto);
+        console.log('✅ [POST /comptes] Compte créé avec succès:', result.id);
+        return result;
+      } catch (error) {
+        console.error('❌ [POST /comptes] Erreur lors de la création:', error);
+        throw error;
       }
     }
 
-    return this.comptesService.create(createCompteDto);
+    // Pour les utilisateurs non-admin, utiliser automatiquement leur clientId
+    if (!user.isSaasAdmin) {
+      const userClientId = this.getClientId(user);
+      console.log('🔍 [POST /comptes] ClientId de l\'utilisateur:', userClientId);
+      console.log('🔍 [POST /comptes] ClientId dans la requête:', createCompteDto.clientId);
+      
+      // Si le clientId fourni ne correspond pas au clientId de l'utilisateur, le remplacer
+      if (createCompteDto.clientId !== userClientId) {
+        console.log('⚠️ [POST /comptes] ClientId incorrect, utilisation du clientId de l\'utilisateur');
+        createCompteDto.clientId = userClientId;
+      }
+    }
+
+    try {
+      const result = await this.comptesService.create(createCompteDto);
+      console.log('✅ [POST /comptes] Compte créé avec succès:', result.id);
+      return result;
+    } catch (error) {
+      console.error('❌ [POST /comptes] Erreur lors de la création:', error);
+      throw error;
+    }
   }
 
   @Put(':id')
@@ -170,10 +193,22 @@ export class ComptesController {
     @Param('id', ParseIntPipe) id: number,
     @Body() contactData: CreateContactDto,
   ) {
+    console.log('📥 [POST /comptes/:id/contacts] Données reçues:', JSON.stringify(contactData, null, 2));
+    console.log('📥 [POST /comptes/:id/contacts] Compte ID:', id);
+    
     const user = req.user;
     const clientId = this.getClientId(user);
+    
+    console.log('📥 [POST /comptes/:id/contacts] Client ID:', clientId);
 
-    return this.comptesService.addContact(id, clientId, contactData);
+    try {
+      const result = await this.comptesService.addContact(id, clientId, contactData);
+      console.log('✅ [POST /comptes/:id/contacts] Contact ajouté avec succès:', result.id);
+      return result;
+    } catch (error) {
+      console.error('❌ [POST /comptes/:id/contacts] Erreur lors de l\'ajout du contact:', error);
+      throw error;
+    }
   }
 
   @Put(':id/contacts/:contactId')

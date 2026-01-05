@@ -114,20 +114,30 @@ export class ComptesService {
   }
 
   async create(createCompteDto: CreateCompteDto) {
+    console.log('🔍 [ComptesService] Création compte avec DTO:', JSON.stringify(createCompteDto, null, 2));
+    console.log('🔍 [ComptesService] Recherche client ID:', createCompteDto.clientId);
+    
     const client = await this.clientRepository.findOne({
       where: { id: createCompteDto.clientId },
     });
 
     if (!client) {
+      console.error(`❌ [ComptesService] Client avec ID ${createCompteDto.clientId} non trouvé`);
       throw new BadRequestException(`Client with ID ${createCompteDto.clientId} not found`);
     }
+
+    console.log('✅ [ComptesService] Client trouvé:', client.id, client.nom);
 
     const compte = this.compteRepository.create({
       ...createCompteDto,
       client,
     });
 
-    return this.compteRepository.save(compte);
+    console.log('💾 [ComptesService] Sauvegarde du compte...');
+    const saved = await this.compteRepository.save(compte);
+    console.log('✅ [ComptesService] Compte sauvegardé avec ID:', saved.id);
+    
+    return saved;
   }
 
   async update(id: number, clientId: number, updateCompteDto: UpdateCompteDto) {

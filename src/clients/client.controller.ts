@@ -7,7 +7,8 @@ import {
   Delete, 
   Param, 
   UseGuards, 
-  Request 
+  Request,
+  UnauthorizedException
 } from '@nestjs/common';
 import { ClientService } from './client.service';
 import { CreateClientDto } from '../dto/create-client.dto';
@@ -20,7 +21,7 @@ import {
   ApiTags,
   ApiParam 
 } from '@nestjs/swagger';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'; // À décommenter si vous avez ce guard
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @ApiTags('Clients')
 @Controller('clients')
@@ -54,7 +55,7 @@ export class ClientController {
    * 🆕 Créer un sous-utilisateur (Admin seulement)
    */
   @Post('users')
-  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ 
     summary: 'Ajouter un nouvel utilisateur à l\'organisation (Admin uniquement)',
@@ -81,20 +82,25 @@ export class ClientController {
   async addUser(@Request() req, @Body() createSubUserDto: CreateSubUserDto) {
     // req.user.userId doit provenir du token JWT décodé
     // Si vous n'avez pas encore de guard, vous pouvez temporairement utiliser un userId en dur pour tester
-    const adminUserId = req.user?.userId || req.user?.id;
+    const adminUserId = req.user?.userId || req.user?.id || req.user?.sub;
     
     if (!adminUserId) {
-      throw new Error('Utilisateur non authentifié');
+      throw new UnauthorizedException('Utilisateur non authentifié. Veuillez vous connecter.');
     }
 
-    return this.clientService.createSubUser(adminUserId, createSubUserDto);
+    try {
+      return await this.clientService.createSubUser(adminUserId, createSubUserDto);
+    } catch (error) {
+      console.error('❌ Erreur lors de la création de l\'utilisateur:', error);
+      throw error;
+    }
   }
 
   /**
    * 🆕 Lister tous les utilisateurs de l'organisation
    */
   @Get('users')
-  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ 
     summary: 'Lister tous les utilisateurs de l\'organisation',
@@ -127,20 +133,32 @@ export class ClientController {
     }
   })
   async getUsers(@Request() req) {
-    const adminUserId = req.user?.userId || req.user?.id;
+    console.log('🔍 [GET /clients/users] req.user:', JSON.stringify(req.user, null, 2));
+    
+    const adminUserId = req.user?.userId || req.user?.id || req.user?.sub;
     
     if (!adminUserId) {
-      throw new Error('Utilisateur non authentifié');
+      console.error('❌ [GET /clients/users] Aucun adminUserId trouvé dans req.user');
+      throw new UnauthorizedException('Utilisateur non authentifié. Veuillez vous connecter.');
     }
 
-    return this.clientService.getClientUsers(adminUserId);
+    console.log('✅ [GET /clients/users] adminUserId:', adminUserId);
+
+    try {
+      const users = await this.clientService.getClientUsers(adminUserId);
+      console.log('✅ [GET /clients/users] Utilisateurs récupérés:', users.length);
+      return users;
+    } catch (error) {
+      console.error('❌ [GET /clients/users] Erreur lors de la récupération des utilisateurs:', error);
+      throw error;
+    }
   }
 
   /**
    * 🆕 Supprimer un utilisateur (Admin seulement)
    */
   @Delete('users/:id')
-  // @UseGuards(JwtAuthGuard) // Décommentez pour protéger avec JWT
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ 
     summary: 'Supprimer un utilisateur de l\'organisation (Admin uniquement)',
@@ -160,12 +178,17 @@ export class ClientController {
   @ApiResponse({ status: 403, description: 'Accès interdit - Action non autorisée' })
   @ApiResponse({ status: 404, description: 'Utilisateur non trouvé' })
   async removeUser(@Request() req, @Param('id') id: string) {
-    const adminUserId = req.user?.userId || req.user?.id;
+    const adminUserId = req.user?.userId || req.user?.id || req.user?.sub;
     
     if (!adminUserId) {
-      throw new Error('Utilisateur non authentifié');
+      throw new UnauthorizedException('Utilisateur non authentifié. Veuillez vous connecter.');
     }
 
-    return this.clientService.removeSubUser(adminUserId, +id);
+    try {
+      return await this.clientService.removeSubUser(adminUserId, +id);
+    } catch (error) {
+      console.error('❌ Erreur lors de la suppression de l\'utilisateur:', error);
+      throw error;
+    }
   }
 }

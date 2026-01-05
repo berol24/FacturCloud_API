@@ -214,6 +214,8 @@ export class ClientService {
    * 🆕 Lister tous les utilisateurs du Client de l'admin
    */
   async getClientUsers(adminUserId: number) {
+    console.log(`🔍 [CLIENT SERVICE] getClientUsers appelé avec adminUserId: ${adminUserId}`);
+    
     // 1️⃣ Trouver le Client de l'admin
     const adminLink = await this.clientUsersRepository.findOne({ 
       where: { user: { id: adminUserId } },
@@ -221,26 +223,34 @@ export class ClientService {
     });
 
     if (!adminLink) {
-      throw new NotFoundException('Admin non trouvé');
+      console.error(`❌ [CLIENT SERVICE] Admin avec userId ${adminUserId} non trouvé dans ClientUser`);
+      throw new NotFoundException('Admin non trouvé ou non lié à un client');
     }
+
+    console.log(`✅ [CLIENT SERVICE] Admin trouvé, clientId: ${adminLink.client.id}`);
 
     // 2️⃣ Récupérer tous les utilisateurs de ce Client
     const clientUsers = await this.clientUsersRepository.find({
       where: { client: { id: adminLink.client.id } },
       relations: ['user'],
-      order: { created_at: 'DESC' } // ✅ Nom correct du champ
+      order: { created_at: 'DESC' }
     });
 
+    console.log(`✅ [CLIENT SERVICE] ${clientUsers.length} utilisateur(s) trouvé(s) pour le client ${adminLink.client.id}`);
+
     // 3️⃣ Formater la réponse
-    return clientUsers.map(cu => ({
+    const formattedUsers = clientUsers.map(cu => ({
       id: cu.user.id,
       prenom: cu.user.prenom,
       nom: cu.user.nom,
       email: cu.user.email,
       role: cu.role,
       actif: cu.user.actif,
-      createdAt: cu.created_at, // ✅ Conversion pour cohérence API
+      createdAt: cu.created_at ? new Date(cu.created_at).toISOString() : null,
     }));
+
+    console.log(`✅ [CLIENT SERVICE] Utilisateurs formatés:`, formattedUsers);
+    return formattedUsers;
   }
 
   // Méthodes existantes

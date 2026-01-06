@@ -11,6 +11,7 @@ import { FacturXMeta } from '../entities/FacturXMeta';
 import { Conditions } from '../entities/Conditions';
 import { Paiement } from '../entities/Paiement';
 import { User } from '../entities/User';
+import { PDF } from '../entities/PDF';
 import { FactureService } from './facture.service';
 import { FactureController } from './facture.controller';
 
@@ -26,7 +27,8 @@ import { FactureController } from './facture.controller';
       FacturXMeta,
       Conditions,
       Paiement,
-      User
+      User,
+      PDF
     ]),
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'change_this_in_env',

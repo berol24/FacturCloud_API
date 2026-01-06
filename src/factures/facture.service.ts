@@ -11,7 +11,11 @@ import { FacturXMeta } from '../entities/FacturXMeta';
 import { Conditions } from '../entities/Conditions';
 import { Paiement } from '../entities/Paiement';
 import { User } from '../entities/User';
+import { PDF } from '../entities/PDF';
 import { CreateFactureDto } from '../dto/create-facture.dto';
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 
 @Injectable()
 export class FactureService {
@@ -36,6 +40,8 @@ export class FactureService {
     private readonly paiementRepo: Repository<Paiement>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @InjectRepository(PDF)
+    private readonly pdfRepo: Repository<PDF>,
   ) {}
 
   async create(createDto: CreateFactureDto) {
@@ -504,7 +510,7 @@ export class FactureService {
 
     return this.factureRepo.findOne({
       where: { id },
-      relations: ['client', 'compte', 'factureArticles'],
+      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
     });
   }
 
@@ -514,7 +520,7 @@ export class FactureService {
   async publish(id: number, userId?: number) {
     const facture = await this.factureRepo.findOne({
       where: { id },
-      relations: ['client', 'compte', 'factureArticles'],
+      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
     });
 
     if (!facture) {
@@ -526,8 +532,9 @@ export class FactureService {
       throw new BadRequestException(`Facture cannot be published. Current state: ${facture.etat}`);
     }
 
-    // Mettre à jour l'état
+    // Mettre à jour l'état et la date de publication
     facture.etat = 'publie' as any;
+    facture.publish_date = new Date();
     await this.factureRepo.save(facture);
 
     // 📝 Enregistrer l'événement dans EventLog
@@ -573,6 +580,41 @@ export class FactureService {
   }
 
   // ═══════════════════════════════════════════════════════════════
+  /**
+   * Enregistrer un PDF dans la table PDF
+   */
+  async savePDF(factureId: number, pdfBuffer: Buffer, version: number = 1): Promise<PDF> {
+    // Créer le répertoire de stockage s'il n'existe pas
+    const storageDir = process.env.PDF_STORAGE_DIR || '/home/dev/storage/pdfs';
+    if (!fs.existsSync(storageDir)) {
+      fs.mkdirSync(storageDir, { recursive: true });
+    }
+
+    // Générer le nom de fichier
+    const facture = await this.factureRepo.findOne({ where: { id: factureId } });
+    const filename = `facture-${facture?.numero_facture || factureId}-facturx.pdf`;
+    const filePath = path.join(storageDir, filename);
+
+    // Sauvegarder le fichier sur le disque
+    fs.writeFileSync(filePath, pdfBuffer);
+
+    // Calculer le hash SHA256
+    const hash = crypto.createHash('sha256').update(pdfBuffer).digest('hex');
+
+    // Créer l'entrée dans la table PDF
+    const pdf = this.pdfRepo.create({
+      facture: { id: factureId } as Facture,
+      chemin_fichier: filePath,
+      hash_sha256: hash,
+      version: version,
+    });
+
+    const savedPdf = await this.pdfRepo.save(pdf);
+    console.log(`[FACTURE SERVICE] ✅ PDF enregistré: ID=${savedPdf.id}, chemin=${filePath}, hash=${hash.substring(0, 16)}...`);
+    
+    return savedPdf;
+  }
+
   // MÉTHODES POUR LES TABLES AUXILIAIRES
   // ═══════════════════════════════════════════════════════════════
 

@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, MinLength, IsString } from 'class-validator';
+import { IsEmail, IsNotEmpty, MinLength, IsString, IsOptional, IsArray, IsNumber } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateSubUserDto {
@@ -21,4 +21,15 @@ export class CreateSubUserDto {
   @IsNotEmpty({ message: 'Le mot de passe est requis' })
   @MinLength(6, { message: 'Le mot de passe doit contenir au moins 6 caractères' })
   password: string;
+
+  @ApiProperty({ 
+    example: [1, 2], 
+    description: 'IDs des entreprises à associer à l\'utilisateur',
+    required: false,
+    type: [Number]
+  })
+  @IsOptional()
+  @IsArray()
+  @IsNumber({}, { each: true })
+  clientIds?: number[];
 }

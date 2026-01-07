@@ -46,7 +46,7 @@ export class ComptesController {
   ) {
     const user = req.user;
     // ⚠️ MODE TEST : Pas de vérification d'auth
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     const actifBool = actif === 'true' ? true : actif === 'false' ? false : undefined;
 
@@ -67,7 +67,7 @@ export class ComptesController {
   async findOne(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
     const user = req.user;
     // ⚠️ MODE TEST : Pas de vérification d'auth
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.findOne(id, clientId);
   }
@@ -98,7 +98,7 @@ export class ComptesController {
 
     // Pour les utilisateurs non-admin, utiliser automatiquement leur clientId
     if (!user.isSaasAdmin) {
-      const userClientId = this.getClientId(user);
+      const userClientId = this.getClientId(user, req);
       console.log('🔍 [POST /comptes] ClientId de l\'utilisateur:', userClientId);
       console.log('🔍 [POST /comptes] ClientId dans la requête:', createCompteDto.clientId);
       
@@ -130,7 +130,7 @@ export class ComptesController {
   ) {
     const user = req.user;
     // ⚠️ MODE TEST : Pas de vérification d'auth
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.update(id, clientId, updateCompteDto);
   }
@@ -142,7 +142,7 @@ export class ComptesController {
   async toggleActif(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
     const user = req.user;
     // ⚠️ MODE TEST : Pas de vérification d'auth
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.toggleActif(id, clientId);
   }
@@ -154,7 +154,7 @@ export class ComptesController {
   async remove(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
     const user = req.user;
     // ⚠️ MODE TEST : Pas de vérification d'auth
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.remove(id, clientId);
   }
@@ -165,7 +165,7 @@ export class ComptesController {
   @ApiResponse({ status: 404, description: 'Compte not found' })
   async getContacts(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
     const user = req.user;
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.getContacts(id, clientId);
   }
@@ -197,7 +197,7 @@ export class ComptesController {
     console.log('📥 [POST /comptes/:id/contacts] Compte ID:', id);
     
     const user = req.user;
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
     
     console.log('📥 [POST /comptes/:id/contacts] Client ID:', clientId);
 
@@ -242,7 +242,7 @@ export class ComptesController {
     @Body() contactData: UpdateContactDto,
   ) {
     const user = req.user;
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.updateContact(id, contactId, clientId, contactData);
   }
@@ -257,7 +257,7 @@ export class ComptesController {
     @Param('contactId', ParseIntPipe) contactId: number,
   ) {
     const user = req.user;
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.deleteContact(id, contactId, clientId);
   }
@@ -268,21 +268,48 @@ export class ComptesController {
   @ApiResponse({ status: 404, description: 'Compte not found' })
   async getFactures(@Req() req: Request & { user?: any }, @Param('id', ParseIntPipe) id: number) {
     const user = req.user;
-    const clientId = this.getClientId(user);
+    const clientId = this.getClientId(user, req);
 
     return this.comptesService.getFactures(id, clientId);
   }
 
-  private getClientId(user: any): number {
+  private getClientId(user: any, req?: any): number {
     // ⚠️ MODE TEST : Si pas d'user authentifié, utiliser clientId=1
     if (!user) {
       console.log('⚠️ MODE TEST: Utilisation du clientId=1 par défaut');
       return 1;
     }
+
+    // 1️⃣ Vérifier le header X-Current-Client-Id
+    if (req && req.headers && req.headers['x-current-client-id']) {
+      const headerClientId = parseInt(req.headers['x-current-client-id'], 10);
+      if (!isNaN(headerClientId)) {
+        // Vérifier que l'utilisateur a accès à ce client
+        const clientIds = (user.clients || []).map((c: any) => c.clientId || c.id);
+        if (clientIds.includes(headerClientId)) {
+          console.log(`✅ Utilisation du clientId depuis header: ${headerClientId}`);
+          return headerClientId;
+        }
+      }
+    }
+
+    // 2️⃣ Vérifier le paramètre query ?clientId
+    if (req && req.query && req.query.clientId) {
+      const queryClientId = parseInt(req.query.clientId, 10);
+      if (!isNaN(queryClientId)) {
+        const clientIds = (user.clients || []).map((c: any) => c.clientId || c.id);
+        if (clientIds.includes(queryClientId)) {
+          console.log(`✅ Utilisation du clientId depuis query: ${queryClientId}`);
+          return queryClientId;
+        }
+      }
+    }
     
-    // Un user appartient à UN seul client via ClientUser
+    // 3️⃣ Fallback : utiliser le premier client (rétrocompatibilité)
     if (user.clients && user.clients.length > 0) {
-      return user.clients[0].clientId;
+      const firstClientId = user.clients[0].clientId || user.clients[0].id;
+      console.log(`✅ Utilisation du premier clientId: ${firstClientId}`);
+      return firstClientId;
     }
     throw new BadRequestException('User has no associated client');
   }

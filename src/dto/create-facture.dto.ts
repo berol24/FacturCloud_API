@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsEnum, IsNumber, IsOptional, IsDateString } from 'class-validator';
+import { IsString, IsNotEmpty, IsEnum, IsNumber, IsOptional, IsDateString, IsObject, IsArray } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum FactureType {
@@ -12,31 +12,34 @@ export class CreateFactureDto {
   numero_facture: string;
 
   @IsEnum(FactureType)
+  @IsNotEmpty()
   type: FactureType;
 
   @IsString()
-  @IsNotEmpty()
   @IsOptional()
   etat?: string;
 
   @IsString()
-  @IsNotEmpty()
   @IsOptional()
   moyen_paiement?: string;
 
   @IsDateString()
+  @IsNotEmpty()
   date_emission: string;
 
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
   total_ht: number;
 
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
   total_tva: number;
 
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
   total_ttc: number;
 
   @IsString()
@@ -53,4 +56,47 @@ export class CreateFactureDto {
   @IsNumber()
   @IsOptional()
   compteId?: number;
+
+  // Objets optionnels pour mettre à jour les informations client/compte
+  // ✅ Pas de @ValidateNested() car ce sont des objets inline sans classe DTO
+  @IsObject()
+  @IsOptional()
+  client?: {
+    nom?: string;
+    siret?: string;
+    raison_sociale?: string;
+    adresse_ligne1?: string;
+    adresse_ligne2?: string;
+    code_postal?: string;
+    ville?: string;
+    pays?: string;
+    email?: string;
+  };
+
+  @IsObject()
+  @IsOptional()
+  compte?: {
+    destinataire_facture?: string;
+    siret?: string;
+    raison_sociale?: string;
+    adresse_ligne1?: string;
+    adresse_ligne2?: string;
+    code_postal?: string;
+    ville?: string;
+    pays?: string;
+  };
+
+  // Articles optionnels
+  @IsArray()
+  @IsOptional()
+  articles?: Array<{
+    description?: string;
+    quantite?: string;
+    prix_unitaire?: string;
+    tva?: string;
+    total_ligne_ht?: string;
+    total_ligne_ttc?: string;
+    factureArticleId?: number;
+    articleId?: number;
+  }>;
 }

@@ -4,6 +4,14 @@ import { FactureService } from './facture.service';
 import { Facture } from '../entities/Facture';
 import { Client } from '../entities/Client';
 import { Compte } from '../entities/Compte';
+import { FactureArticle } from '../entities/FactureArticle';
+import { Article } from '../entities/Article';
+import { EventLog } from '../entities/EventLog';
+import { FacturXMeta } from '../entities/FacturXMeta';
+import { Conditions } from '../entities/Conditions';
+import { Paiement } from '../entities/Paiement';
+import { User } from '../entities/User';
+import { PDF } from '../entities/PDF';
 import { BadRequestException } from '@nestjs/common';
 
 describe('FactureService', () => {
@@ -11,6 +19,14 @@ describe('FactureService', () => {
   let mockFactureRepository: any;
   let mockClientRepository: any;
   let mockCompteRepository: any;
+  let mockFactureArticleRepository: any;
+  let mockArticleRepository: any;
+  let mockEventLogRepository: any;
+  let mockFacturXMetaRepository: any;
+  let mockConditionsRepository: any;
+  let mockPaiementRepository: any;
+  let mockUserRepository: any;
+  let mockPDFRepository: any;
 
   beforeEach(async () => {
     // Mock repositories
@@ -18,6 +34,7 @@ describe('FactureService', () => {
       create: jest.fn(),
       save: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
     };
 
     mockClientRepository = {
@@ -26,6 +43,51 @@ describe('FactureService', () => {
 
     mockCompteRepository = {
       findOne: jest.fn(),
+    };
+
+    mockFactureArticleRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      remove: jest.fn(),
+    };
+
+    mockArticleRepository = {
+      findOne: jest.fn(),
+      create: jest.fn(),
+      save: jest.fn(),
+    };
+
+    mockEventLogRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+    };
+
+    mockFacturXMetaRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+    };
+
+    mockConditionsRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+      remove: jest.fn(),
+    };
+
+    mockPaiementRepository = {
+      find: jest.fn(),
+    };
+
+    mockUserRepository = {
+      findOne: jest.fn(),
+    };
+
+    mockPDFRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      findOne: jest.fn(),
+      find: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -42,6 +104,38 @@ describe('FactureService', () => {
         {
           provide: getRepositoryToken(Compte),
           useValue: mockCompteRepository,
+        },
+        {
+          provide: getRepositoryToken(FactureArticle),
+          useValue: mockFactureArticleRepository,
+        },
+        {
+          provide: getRepositoryToken(Article),
+          useValue: mockArticleRepository,
+        },
+        {
+          provide: getRepositoryToken(EventLog),
+          useValue: mockEventLogRepository,
+        },
+        {
+          provide: getRepositoryToken(FacturXMeta),
+          useValue: mockFacturXMetaRepository,
+        },
+        {
+          provide: getRepositoryToken(Conditions),
+          useValue: mockConditionsRepository,
+        },
+        {
+          provide: getRepositoryToken(Paiement),
+          useValue: mockPaiementRepository,
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: mockUserRepository,
+        },
+        {
+          provide: getRepositoryToken(PDF),
+          useValue: mockPDFRepository,
         },
       ],
     }).compile();
@@ -77,6 +171,7 @@ describe('FactureService', () => {
       mockClientRepository.findOne.mockResolvedValue(mockClient);
       mockFactureRepository.create.mockReturnValue(mockFacture);
       mockFactureRepository.save.mockResolvedValue(mockFacture);
+      mockFactureRepository.findOne.mockResolvedValue(mockFacture);
 
       const result = await service.create(createDto as any);
 
@@ -137,6 +232,7 @@ describe('FactureService', () => {
       mockCompteRepository.findOne.mockResolvedValue(mockCompte);
       mockFactureRepository.create.mockReturnValue(mockFacture);
       mockFactureRepository.save.mockResolvedValue(mockFacture);
+      mockFactureRepository.findOne.mockResolvedValue(mockFacture);
 
       const result = await service.create(createDto as any);
 
@@ -184,11 +280,32 @@ describe('FactureService', () => {
       mockClientRepository.findOne.mockResolvedValue(mockClient);
 
       let createdData: any;
+      
+      // Créer un objet mock pour la facture sauvegardée
+      const mockSavedFacture = {
+        id: 1,
+        numero_facture: 'F-2025-004',
+        type: 'facture',
+        date_emission: new Date('2025-12-10T00:00:00Z'),
+        total_ht: '1000',
+        total_tva: '200',
+        total_ttc: '1200',
+        devise: 'EUR',
+        client: mockClient,
+        etat: 'brouillon',
+        paid_status: 'non_paye',
+      };
+      
       mockFactureRepository.create.mockImplementation((data) => {
         createdData = data;
         return data;
       });
-      mockFactureRepository.save.mockResolvedValue(createdData);
+      
+      // Mock save pour retourner la facture avec un id
+      mockFactureRepository.save.mockResolvedValue(mockSavedFacture);
+      
+      // Mock findOne pour retourner la facture sauvegardée
+      mockFactureRepository.findOne.mockResolvedValue(mockSavedFacture);
 
       await service.create(createDto as any);
 
@@ -209,7 +326,7 @@ describe('FactureService', () => {
       const result = await service.findAll();
 
       expect(mockFactureRepository.find).toHaveBeenCalledWith({
-        relations: ['client', 'compte', 'factureArticles'],
+        relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
       });
       expect(result).toEqual(mockFactures);
       expect(result).toHaveLength(2);

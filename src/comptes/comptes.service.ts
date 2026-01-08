@@ -29,14 +29,50 @@ export class ComptesService {
     ville?: string,
     actif?: boolean,
   ) {
+    // ✅ Si recherche, utiliser QueryBuilder pour chercher dans plusieurs champs
+    if (search) {
+      const searchTerm = `%${search}%`;
+      const queryBuilder = this.compteRepository
+        .createQueryBuilder('compte')
+        .leftJoinAndSelect('compte.client', 'client')
+        .where('client.id = :clientId', { clientId });
+
+      // Rechercher dans siret, raison_sociale et destinataire_facture
+      queryBuilder.andWhere(
+        '(compte.siret LIKE :search OR compte.raison_sociale LIKE :search OR compte.destinataire_facture LIKE :search)',
+        { search: searchTerm }
+      );
+
+      if (actif !== undefined) {
+        queryBuilder.andWhere('compte.actif = :actif', { actif });
+      }
+
+      if (ville) {
+        queryBuilder.andWhere('compte.ville LIKE :ville', { ville: `%${ville}%` });
+      }
+
+      const [data, total] = await queryBuilder
+        .skip((page - 1) * limit)
+        .take(limit)
+        .orderBy('compte.created_at', 'DESC')
+        .getManyAndCount();
+
+      console.log(`[COMPTES SERVICE] Recherche "${search}" - ${total} résultat(s) trouvé(s)`);
+
+      return {
+        data,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
+    }
+
+    // Sans recherche, utiliser la méthode standard
     const where: any = { client: { id: clientId } };
 
     if (actif !== undefined) {
       where.actif = actif;
-    }
-
-    if (search) {
-      where.raison_sociale = Like(`%${search}%`);
     }
 
     if (ville) {
@@ -78,20 +114,30 @@ export class ComptesService {
   }
 
   async create(createCompteDto: CreateCompteDto) {
+    console.log('🔍 [ComptesService] Création compte avec DTO:', JSON.stringify(createCompteDto, null, 2));
+    console.log('🔍 [ComptesService] Recherche client ID:', createCompteDto.clientId);
+    
     const client = await this.clientRepository.findOne({
       where: { id: createCompteDto.clientId },
     });
 
     if (!client) {
+      console.error(`❌ [ComptesService] Client avec ID ${createCompteDto.clientId} non trouvé`);
       throw new BadRequestException(`Client with ID ${createCompteDto.clientId} not found`);
     }
+
+    console.log('✅ [ComptesService] Client trouvé:', client.id, client.nom);
 
     const compte = this.compteRepository.create({
       ...createCompteDto,
       client,
     });
 
-    return this.compteRepository.save(compte);
+    console.log('💾 [ComptesService] Sauvegarde du compte...');
+    const saved = await this.compteRepository.save(compte);
+    console.log('✅ [ComptesService] Compte sauvegardé avec ID:', saved.id);
+    
+    return saved;
   }
 
   async update(id: number, clientId: number, updateCompteDto: UpdateCompteDto) {
@@ -146,6 +192,53 @@ export class ComptesService {
     });
 
     return this.contactCompteRepository.save(contact);
+  }
+
+  async updateContact(
+    compteId: number,
+    contactId: number,
+    clientId: number,
+    contactData: { nom?: string; email?: string; telephone?: string },
+  ) {
+    const compte = await this.compteRepository.findOne({
+      where: { id: compteId, client: { id: clientId } },
+    });
+
+    if (!compte) {
+      throw new NotFoundException(`Compte with ID ${compteId} not found`);
+    }
+
+    const contact = await this.contactCompteRepository.findOne({
+      where: { id: contactId, compte: { id: compteId } },
+    });
+
+    if (!contact) {
+      throw new NotFoundException(`Contact with ID ${contactId} not found`);
+    }
+
+    Object.assign(contact, contactData);
+    return this.contactCompteRepository.save(contact);
+  }
+
+  async deleteContact(compteId: number, contactId: number, clientId: number) {
+    const compte = await this.compteRepository.findOne({
+      where: { id: compteId, client: { id: clientId } },
+    });
+
+    if (!compte) {
+      throw new NotFoundException(`Compte with ID ${compteId} not found`);
+    }
+
+    const contact = await this.contactCompteRepository.findOne({
+      where: { id: contactId, compte: { id: compteId } },
+    });
+
+    if (!contact) {
+      throw new NotFoundException(`Contact with ID ${contactId} not found`);
+    }
+
+    await this.contactCompteRepository.remove(contact);
+    return { message: `Contact with ID ${contactId} has been deleted` };
   }
 
   async getFactures(compteId: number, clientId: number) {

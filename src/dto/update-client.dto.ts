@@ -1,0 +1,64 @@
+import { IsString, IsEmail, IsOptional, IsBoolean, Length, Matches } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class UpdateClientDto {
+  @ApiProperty({ example: 'Entreprise Dupont SARL', required: false })
+  @IsOptional()
+  @IsString()
+  nom?: string;
+
+  @ApiProperty({ example: 'contact@entreprise-dupont.com', required: false })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @ApiProperty({ example: true, required: false })
+  @IsOptional()
+  @IsBoolean()
+  editeur_facture?: boolean;
+
+  @ApiProperty({ example: '12345678901234', required: false })
+  @IsOptional()
+  @IsString()
+  @Length(14, 14)
+  @Matches(/^\d{14}$/)
+  siret?: string;
+
+  @ApiProperty({ example: 'Dupont SARL', required: false })
+  @IsOptional()
+  @IsString()
+  raison_sociale?: string;
+
+  @ApiProperty({ example: '25 Rue de la République', required: false })
+  @IsOptional()
+  @IsString()
+  adresse_ligne1?: string;
+
+  @ApiProperty({ example: 'Bâtiment A', required: false })
+  @IsOptional()
+  @IsString()
+  adresse_ligne2?: string;
+
+  @ApiProperty({ example: '75001', required: false })
+  @IsOptional()
+  @IsString()
+  @Length(5, 5)
+  @Matches(/^\d{5}$/)
+  code_postal?: string;
+
+  @ApiProperty({ example: 'Paris', required: false })
+  @IsOptional()
+  @IsString()
+  ville?: string;
+
+  @ApiProperty({ example: 'France', required: false })
+  @IsOptional()
+  @IsString()
+  pays?: string;
+
+  @ApiProperty({ example: 'Client VIP', required: false })
+  @IsOptional()
+  @IsString()
+  commentaire?: string;
+}
+

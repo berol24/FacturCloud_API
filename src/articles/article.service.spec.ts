@@ -3,22 +3,50 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { ArticleService } from './article.service';
 import { Article } from '../entities/Article';
 import { Client } from '../entities/Client';
+import { HistoriqueArticle } from '../entities/HistoriqueArticle';
+import { User } from '../entities/User';
+import { FactureArticle } from '../entities/FactureArticle';
+import { Facture } from '../entities/Facture';
 import { BadRequestException } from '@nestjs/common';
 
 describe('ArticleService', () => {
   let service: ArticleService;
   let mockArticleRepository: any;
   let mockClientRepository: any;
+  let mockHistoriqueRepository: any;
+  let mockUserRepository: any;
+  let mockFactureArticleRepository: any;
+  let mockFactureRepository: any;
 
   beforeEach(async () => {
     mockArticleRepository = {
       create: jest.fn(),
       save: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
     };
 
     mockClientRepository = {
       findOne: jest.fn(),
+    };
+
+    mockHistoriqueRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      find: jest.fn(),
+    };
+
+    mockUserRepository = {
+      findOne: jest.fn(),
+    };
+
+    mockFactureArticleRepository = {
+      find: jest.fn(),
+      save: jest.fn(),
+    };
+
+    mockFactureRepository = {
+      find: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -31,6 +59,22 @@ describe('ArticleService', () => {
         {
           provide: getRepositoryToken(Client),
           useValue: mockClientRepository,
+        },
+        {
+          provide: getRepositoryToken(HistoriqueArticle),
+          useValue: mockHistoriqueRepository,
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: mockUserRepository,
+        },
+        {
+          provide: getRepositoryToken(FactureArticle),
+          useValue: mockFactureArticleRepository,
+        },
+        {
+          provide: getRepositoryToken(Facture),
+          useValue: mockFactureRepository,
         },
       ],
     }).compile();
@@ -65,6 +109,9 @@ describe('ArticleService', () => {
       mockClientRepository.findOne.mockResolvedValue(mockClient);
       mockArticleRepository.create.mockReturnValue(mockArticle);
       mockArticleRepository.save.mockResolvedValue(mockArticle);
+      // Mock historique repository pour éviter les erreurs dans logHistorique
+      mockHistoriqueRepository.create.mockReturnValue({ id: 1, article: mockArticle });
+      mockHistoriqueRepository.save.mockResolvedValue({ id: 1, article: mockArticle });
 
       const result = await service.create(createDto as any);
 
@@ -95,6 +142,9 @@ describe('ArticleService', () => {
 
       mockArticleRepository.create.mockReturnValue(mockArticle);
       mockArticleRepository.save.mockResolvedValue(mockArticle);
+      // Mock historique repository pour éviter les erreurs dans logHistorique
+      mockHistoriqueRepository.create.mockReturnValue({ id: 1, article: mockArticle });
+      mockHistoriqueRepository.save.mockResolvedValue({ id: 1, article: mockArticle });
 
       const result = await service.create(createDto as any);
 
@@ -139,10 +189,13 @@ describe('ArticleService', () => {
 
       let createdData: any;
       mockArticleRepository.create.mockImplementation((data) => {
-        createdData = data;
-        return data;
+        createdData = { ...data, id: 1, nom: data.nom || 'Test Article' };
+        return createdData;
       });
       mockArticleRepository.save.mockResolvedValue(createdData);
+      // Mock historique repository pour éviter les erreurs dans logHistorique
+      mockHistoriqueRepository.create.mockReturnValue({ id: 1, article: createdData });
+      mockHistoriqueRepository.save.mockResolvedValue({ id: 1, article: createdData });
 
       await service.create(createDto as any);
 
@@ -160,6 +213,7 @@ describe('ArticleService', () => {
       ];
 
       mockArticleRepository.find.mockResolvedValue(mockArticles);
+      mockFactureRepository.find.mockResolvedValue([]);
 
       const result = await service.findAll();
 

@@ -280,11 +280,32 @@ describe('FactureService', () => {
       mockClientRepository.findOne.mockResolvedValue(mockClient);
 
       let createdData: any;
+      
+      // Créer un objet mock pour la facture sauvegardée
+      const mockSavedFacture = {
+        id: 1,
+        numero_facture: 'F-2025-004',
+        type: 'facture',
+        date_emission: new Date('2025-12-10T00:00:00Z'),
+        total_ht: '1000',
+        total_tva: '200',
+        total_ttc: '1200',
+        devise: 'EUR',
+        client: mockClient,
+        etat: 'brouillon',
+        paid_status: 'non_paye',
+      };
+      
       mockFactureRepository.create.mockImplementation((data) => {
         createdData = data;
         return data;
       });
-      mockFactureRepository.save.mockResolvedValue(createdData);
+      
+      // Mock save pour retourner la facture avec un id
+      mockFactureRepository.save.mockResolvedValue(mockSavedFacture);
+      
+      // Mock findOne pour retourner la facture sauvegardée
+      mockFactureRepository.findOne.mockResolvedValue(mockSavedFacture);
 
       await service.create(createDto as any);
 

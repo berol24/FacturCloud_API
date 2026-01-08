@@ -77,12 +77,27 @@ export class DashboardController {
       });
     }
 
-    // Si c'est un user (non-admin), retourner le dashboard de ses clients
+    // Si c'est un user (non-admin), utiliser en priorité le client courant (header), sinon tous ses clients
     if (user.clients && Array.isArray(user.clients) && user.clients.length > 0) {
-      const clientIds = user.clients.map((c: any) => c.clientId || c.id).filter((id: any) => id !== undefined);
-      console.log('✅ User avec clients - IDs extraits pour dashboard:', clientIds);
-      if (clientIds.length > 0) {
-        return this.dashboardService.getDashboardForClientIds(clientIds, {
+      const allClientIds = user.clients.map((c: any) => c.clientId || c.id).filter((id: any) => id !== undefined);
+      console.log('✅ User avec clients - IDs extraits pour dashboard:', allClientIds);
+
+      // Tenter d'utiliser X-Current-Client-Id si présent et valide
+      const headerValue = req.headers['x-current-client-id'];
+      if (headerValue) {
+        const headerClientId = parseInt(Array.isArray(headerValue) ? headerValue[0] : headerValue as string, 10);
+        if (!isNaN(headerClientId) && allClientIds.includes(headerClientId)) {
+          console.log('✅ Utilisation du client courant depuis X-Current-Client-Id pour dashboard:', headerClientId);
+          return this.dashboardService.getDashboard(headerClientId, {
+            recentInvoicesLimit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
+          });
+        }
+      }
+
+      // Sinon, utiliser tous les clients de l'utilisateur (comportement précédent)
+      if (allClientIds.length > 0) {
+        console.log('✅ Aucun client courant valide trouvé dans le header, utilisation de tous les clients pour dashboard:', allClientIds);
+        return this.dashboardService.getDashboardForClientIds(allClientIds, {
           recentInvoicesLimit: Number.isFinite(parsedLimit) ? parsedLimit : undefined,
         });
       }

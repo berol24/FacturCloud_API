@@ -109,6 +109,9 @@ describe('ArticleService', () => {
       mockClientRepository.findOne.mockResolvedValue(mockClient);
       mockArticleRepository.create.mockReturnValue(mockArticle);
       mockArticleRepository.save.mockResolvedValue(mockArticle);
+      // Mock historique repository pour éviter les erreurs dans logHistorique
+      mockHistoriqueRepository.create.mockReturnValue({ id: 1, article: mockArticle });
+      mockHistoriqueRepository.save.mockResolvedValue({ id: 1, article: mockArticle });
 
       const result = await service.create(createDto as any);
 
@@ -139,6 +142,9 @@ describe('ArticleService', () => {
 
       mockArticleRepository.create.mockReturnValue(mockArticle);
       mockArticleRepository.save.mockResolvedValue(mockArticle);
+      // Mock historique repository pour éviter les erreurs dans logHistorique
+      mockHistoriqueRepository.create.mockReturnValue({ id: 1, article: mockArticle });
+      mockHistoriqueRepository.save.mockResolvedValue({ id: 1, article: mockArticle });
 
       const result = await service.create(createDto as any);
 
@@ -183,10 +189,13 @@ describe('ArticleService', () => {
 
       let createdData: any;
       mockArticleRepository.create.mockImplementation((data) => {
-        createdData = data;
-        return data;
+        createdData = { ...data, id: 1, nom: data.nom || 'Test Article' };
+        return createdData;
       });
       mockArticleRepository.save.mockResolvedValue(createdData);
+      // Mock historique repository pour éviter les erreurs dans logHistorique
+      mockHistoriqueRepository.create.mockReturnValue({ id: 1, article: createdData });
+      mockHistoriqueRepository.save.mockResolvedValue({ id: 1, article: createdData });
 
       await service.create(createDto as any);
 

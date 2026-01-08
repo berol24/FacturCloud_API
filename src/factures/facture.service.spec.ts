@@ -11,6 +11,7 @@ import { FacturXMeta } from '../entities/FacturXMeta';
 import { Conditions } from '../entities/Conditions';
 import { Paiement } from '../entities/Paiement';
 import { User } from '../entities/User';
+import { PDF } from '../entities/PDF';
 import { BadRequestException } from '@nestjs/common';
 
 describe('FactureService', () => {
@@ -25,6 +26,7 @@ describe('FactureService', () => {
   let mockConditionsRepository: any;
   let mockPaiementRepository: any;
   let mockUserRepository: any;
+  let mockPDFRepository: any;
 
   beforeEach(async () => {
     // Mock repositories
@@ -81,6 +83,13 @@ describe('FactureService', () => {
       findOne: jest.fn(),
     };
 
+    mockPDFRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      findOne: jest.fn(),
+      find: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FactureService,
@@ -123,6 +132,10 @@ describe('FactureService', () => {
         {
           provide: getRepositoryToken(User),
           useValue: mockUserRepository,
+        },
+        {
+          provide: getRepositoryToken(PDF),
+          useValue: mockPDFRepository,
         },
       ],
     }).compile();

@@ -49,8 +49,10 @@ export class ArticleService {
 
     const savedArticle: Article = await this.articleRepo.save(article);
 
-    // 📝 Enregistrer dans l'historique
-    await this.logHistorique(savedArticle, userId, `Article "${savedArticle.nom}" créé`);
+    // 📝 Enregistrer dans l'historique (seulement si l'article a été sauvegardé avec succès)
+    if (savedArticle && savedArticle.id) {
+      await this.logHistorique(savedArticle, userId, `Article "${savedArticle.nom || 'Sans nom'}" créé`);
+    }
 
     return savedArticle;
   }
@@ -340,6 +342,12 @@ export class ArticleService {
 
   private async logHistorique(article: Article, userId: number | undefined, description: string) {
     try {
+      // Vérifier que l'article existe et a un ID
+      if (!article || !article.id) {
+        console.warn(`[HISTORIQUE ARTICLE] ⚠️ Impossible d'enregistrer l'historique: article invalide`);
+        return;
+      }
+
       const historique = this.historiqueRepo.create({
         article: article,
         user: userId ? { id: userId } as User : undefined,
@@ -348,7 +356,9 @@ export class ArticleService {
       });
 
       const saved = await this.historiqueRepo.save(historique);
-      console.log(`[HISTORIQUE ARTICLE] ✅ ${description} - ID: ${saved.id}, UserId: ${userId || 'N/A'}`);
+      if (saved && saved.id) {
+        console.log(`[HISTORIQUE ARTICLE] ✅ ${description} - ID: ${saved.id}, UserId: ${userId || 'N/A'}`);
+      }
     } catch (error) {
       console.error(`[HISTORIQUE ARTICLE] ❌ Erreur lors de l'enregistrement:`, error);
       // Ne pas bloquer l'opération principale si l'historique échoue

@@ -25,8 +25,13 @@ export class AuthService {
     if (!user) return null;
     const matches = await bcrypt.compare(pass, user.passwordHash);
     if (matches) {
-      // build client claims
-      const clients = (user.clientUsers || []).map(cu => ({ clientId: cu.client?.id, role: cu.role }));
+      // build client claims avec noms pour un affichage immédiat côté frontend
+      const clients = (user.clientUsers || []).map(cu => ({
+        clientId: cu.client?.id,
+        role: cu.role,
+        nom: cu.client?.nom,
+        raison_sociale: cu.client?.raison_sociale,
+      }));
       return { id: user.id, email: user.email, isSaasAdmin: user.isSaasAdmin, clients };
     }
     return null;
@@ -99,8 +104,13 @@ export class AuthService {
     const matches = await bcrypt.compare(refreshToken, user.currentHashedRefreshToken);
     if (!matches) throw new UnauthorizedException();
     
-    // ✅ Construire les claims clients
-    const clients = (user.clientUsers || []).map(cu => ({ clientId: cu.client?.id, role: cu.role }));
+    // ✅ Construire les claims clients (avec noms pour le frontend)
+    const clients = (user.clientUsers || []).map(cu => ({
+      clientId: cu.client?.id,
+      role: cu.role,
+      nom: cu.client?.nom,
+      raison_sociale: cu.client?.raison_sociale,
+    }));
     
     // ✅ Créer un nouveau access token avec type 'access' et durée courte
     const accessPayload = { 

@@ -1,6 +1,6 @@
 import { Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Client } from '../entities/Client';
 import { User } from '../entities/User';
@@ -182,55 +182,71 @@ export class ClientService {
    */
   async removeSubUser(adminUserId: number, userIdToDelete: number) {
     console.log(`🗑️ Admin ${adminUserId} essaie de supprimer l'utilisateur ${userIdToDelete}`);
-
-    // 1️⃣ Récupérer les liens de l'admin et de l'utilisateur à supprimer
-    const adminLink = await this.clientUsersRepository.findOne({ 
-      where: { user: { id: adminUserId } },
-      relations: ['client', 'user']
-    });
     
-    const targetLink = await this.clientUsersRepository.findOne({ 
-      where: { user: { id: userIdToDelete } },
-      relations: ['user', 'client']
+    // 1️⃣ Récupérer tous les liens de l'admin
+    const adminLinks = await this.clientUsersRepository.find({
+      where: { user: { id: adminUserId } },
+      relations: ['client']
     });
 
-    // 2️⃣ Vérifications de sécurité
-    if (!adminLink) {
+    if (adminLinks.length === 0) {
       throw new NotFoundException('Admin non trouvé');
     }
 
-    if (adminLink.role !== 'Admin') {
+    // Vérifier que l'utilisateur connecté est bien admin d'au moins une entreprise
+    const adminClientIds = adminLinks
+      .filter(link => link.role === 'Admin')
+      .map(link => link.client.id);
+
+    if (adminClientIds.length === 0) {
       throw new ForbiddenException('Seul un Admin peut supprimer des utilisateurs');
     }
 
-    if (!targetLink) {
-      throw new NotFoundException('Utilisateur à supprimer non trouvé');
-    }
-
-    // 3️⃣ Vérifier qu'ils appartiennent au même Client
-    if (adminLink.client.id !== targetLink.client.id) {
-      throw new ForbiddenException('Vous ne pouvez supprimer que les utilisateurs de votre organisation');
-    }
-
-    // 4️⃣ Empêcher un admin de se supprimer lui-même
+    // 2️⃣ Empêcher un admin de se supprimer lui-même
     if (adminUserId === userIdToDelete) {
       throw new ForbiddenException('Vous ne pouvez pas vous supprimer vous-même');
     }
 
-    // 5️⃣ Empêcher de supprimer un autre admin
-    if (targetLink.role === 'Admin') {
-      throw new ForbiddenException('Vous ne pouvez pas supprimer un autre administrateur');
+    // 3️⃣ Récupérer tous les liens du user à supprimer
+    const targetLinks = await this.clientUsersRepository.find({
+      where: { user: { id: userIdToDelete } },
+      relations: ['user', 'client']
+    });
+
+    if (targetLinks.length === 0) {
+      throw new NotFoundException('Utilisateur à supprimer non trouvé');
     }
 
-    // 6️⃣ Supprimer le lien et l'utilisateur
-    await this.clientUsersRepository.remove(targetLink);
-    await this.usersRepository.delete(userIdToDelete);
+    // 4️⃣ Empêcher de supprimer un utilisateur qui est admin d'au moins une entreprise
+    const isTargetAdminSomewhere = targetLinks.some(link => link.role === 'Admin');
+    if (isTargetAdminSomewhere) {
+      throw new ForbiddenException('Vous ne pouvez pas supprimer un administrateur');
+    }
 
-    console.log(`✅ Utilisateur ${userIdToDelete} supprimé avec succès`);
+    // 5️⃣ Ne supprimer que les liens vers les entreprises de l'admin
+    const linksToRemove = targetLinks.filter(link => adminClientIds.includes(link.client.id));
 
-    return { 
+    if (linksToRemove.length === 0) {
+      throw new ForbiddenException('Vous ne pouvez supprimer que les utilisateurs de vos entreprises');
+    }
+
+    await this.clientUsersRepository.remove(linksToRemove);
+
+    // 6️⃣ Si l'utilisateur n'a plus aucune affiliation, supprimer également le User
+    const remainingLinks = await this.clientUsersRepository.find({
+      where: { user: { id: userIdToDelete } }
+    });
+
+    if (remainingLinks.length === 0) {
+      await this.usersRepository.delete(userIdToDelete);
+      console.log(`✅ Utilisateur ${userIdToDelete} supprimé définitivement (plus aucune affiliation)`);
+    } else {
+      console.log(`✅ Utilisateur ${userIdToDelete} détaché de ${linksToRemove.length} entreprise(s), ${remainingLinks.length} affiliation(s) restante(s)`);
+    }
+
+    return {
       message: 'Utilisateur supprimé avec succès',
-      deletedUserId: userIdToDelete 
+      deletedUserId: userIdToDelete
     };
   }
 
@@ -240,40 +256,74 @@ export class ClientService {
   async getClientUsers(adminUserId: number) {
     console.log(`🔍 [CLIENT SERVICE] getClientUsers appelé avec adminUserId: ${adminUserId}`);
     
-    // 1️⃣ Trouver le Client de l'admin (utiliser le clientId actuel depuis le contexte)
-    const adminLink = await this.clientUsersRepository.findOne({ 
+    // 1️⃣ Récupérer toutes les entreprises où l'utilisateur est Admin
+    const adminLinks = await this.clientUsersRepository.find({
       where: { user: { id: adminUserId } },
       relations: ['client']
     });
 
-    if (!adminLink) {
+    if (adminLinks.length === 0) {
       console.error(`❌ [CLIENT SERVICE] Admin avec userId ${adminUserId} non trouvé dans ClientUser`);
       throw new NotFoundException('Admin non trouvé ou non lié à un client');
     }
 
-    console.log(`✅ [CLIENT SERVICE] Admin trouvé, clientId: ${adminLink.client.id}`);
+    const adminClientIds = adminLinks
+      .filter(link => link.role === 'Admin')
+      .map(link => link.client.id);
 
-    // 2️⃣ Récupérer tous les utilisateurs de ce Client
+    if (adminClientIds.length === 0) {
+      throw new ForbiddenException('Seuls les administrateurs peuvent lister les utilisateurs');
+    }
+
+    console.log(`✅ [CLIENT SERVICE] Admin ${adminUserId} admin des clients:`, adminClientIds);
+
+    // 2️⃣ Récupérer tous les utilisateurs de ces Clients
     const clientUsers = await this.clientUsersRepository.find({
-      where: { client: { id: adminLink.client.id } },
-      relations: ['user'],
+      where: { client: { id: In(adminClientIds) } },
+      relations: ['user', 'client'],
       order: { created_at: 'DESC' }
     });
 
-    console.log(`✅ [CLIENT SERVICE] ${clientUsers.length} utilisateur(s) trouvé(s) pour le client ${adminLink.client.id}`);
+    console.log(`✅ [CLIENT SERVICE] ${clientUsers.length} liaison(s) utilisateur/client trouvée(s) pour les clients`, adminClientIds);
 
-    // 3️⃣ Formater la réponse
-    const formattedUsers = clientUsers.map(cu => ({
-      id: cu.user.id,
-      prenom: cu.user.prenom,
-      nom: cu.user.nom,
-      email: cu.user.email,
-      role: cu.role,
-      actif: cu.user.actif,
-      createdAt: cu.created_at ? new Date(cu.created_at).toISOString() : null,
-    }));
+    // 3️⃣ Dédoublonner par utilisateur et choisir un rôle représentatif (Admin prioritaire)
+    const userMap = new Map<number, {
+      id: number;
+      prenom: string;
+      nom: string;
+      email: string;
+      role: string;
+      actif: boolean;
+      createdAt: string | null;
+    }>();
 
-    console.log(`✅ [CLIENT SERVICE] Utilisateurs formatés:`, formattedUsers);
+    for (const cu of clientUsers) {
+      const existing = userMap.get(cu.user.id);
+      const createdAt = cu.created_at ? new Date(cu.created_at).toISOString() : null;
+
+      if (!existing) {
+        userMap.set(cu.user.id, {
+          id: cu.user.id,
+          prenom: cu.user.prenom,
+          nom: cu.user.nom,
+          email: cu.user.email,
+          role: cu.role,
+          actif: cu.user.actif,
+          createdAt,
+        });
+      } else {
+        // Si l'utilisateur a plusieurs rôles sur différentes entreprises, garder 'Admin' en priorité
+        const newRole = cu.role === 'Admin' || existing.role !== 'Admin' ? cu.role : existing.role;
+        userMap.set(cu.user.id, {
+          ...existing,
+          role: newRole,
+          createdAt: existing.createdAt || createdAt,
+        });
+      }
+    }
+
+    const formattedUsers = Array.from(userMap.values());
+    console.log(`✅ [CLIENT SERVICE] Utilisateurs formatés (dédoublonnés):`, formattedUsers);
     return formattedUsers;
   }
 
@@ -425,14 +475,17 @@ export class ClientService {
    * 🆕 Récupérer toutes les entreprises d'un utilisateur spécifique (pour un Admin)
    */
   async getUserClientsForAdmin(adminUserId: number, targetUserId: number) {
-    // Vérifier que l'admin est bien un admin
+    // Vérifier que l'admin est bien admin d'au moins une entreprise
     const adminLinks = await this.clientUsersRepository.find({
       where: { user: { id: adminUserId } },
       relations: ['client']
     });
 
-    const isAdmin = adminLinks.some(link => link.role === 'Admin');
-    if (!isAdmin) {
+    const adminClientIds = adminLinks
+      .filter(link => link.role === 'Admin')
+      .map(link => link.client.id);
+
+    if (adminClientIds.length === 0) {
       throw new ForbiddenException('Seul un Admin peut consulter les entreprises d\'un utilisateur');
     }
 
@@ -442,9 +495,12 @@ export class ClientService {
       throw new NotFoundException('Utilisateur non trouvé');
     }
 
-    // Récupérer les entreprises de l'utilisateur cible
+    // Récupérer les entreprises de l'utilisateur cible limitées à celles de l'admin
     const clientUsers = await this.clientUsersRepository.find({
-      where: { user: { id: targetUserId } },
+      where: {
+        user: { id: targetUserId },
+        client: { id: In(adminClientIds) }
+      },
       relations: ['client'],
       order: { created_at: 'ASC' }
     });

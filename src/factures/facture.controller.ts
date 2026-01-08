@@ -112,12 +112,25 @@ export class FactureController {
       return this.service.findAll();
     }
     
-    // Si c'est un user (non-admin), retourner les factures de ses clients
+    // Si c'est un user (non-admin), utiliser en priorité le client courant (header), sinon tous ses clients
     if (user.clients && Array.isArray(user.clients) && user.clients.length > 0) {
-      const clientIds = user.clients.map((c: any) => c.clientId || c.id).filter((id: any) => id !== undefined);
-      console.log('✅ User avec clients - IDs extraits:', clientIds);
-      if (clientIds.length > 0) {
-      return this.service.findByClientIds(clientIds);
+      const allClientIds = user.clients.map((c: any) => c.clientId || c.id).filter((id: any) => id !== undefined);
+      console.log('✅ User avec clients - IDs extraits:', allClientIds);
+
+      // Tenter d'utiliser X-Current-Client-Id si présent et valide
+      const headerValue = req.headers['x-current-client-id'];
+      if (headerValue) {
+        const headerClientId = parseInt(Array.isArray(headerValue) ? headerValue[0] : headerValue as string, 10);
+        if (!isNaN(headerClientId) && allClientIds.includes(headerClientId)) {
+          console.log('✅ Utilisation du client courant depuis X-Current-Client-Id pour filtrer les factures:', headerClientId);
+          return this.service.findByClientId(headerClientId);
+        }
+      }
+
+      // Sinon, utiliser tous les clients de l'utilisateur (comportement précédent)
+      if (allClientIds.length > 0) {
+        console.log('✅ Aucun client courant valide trouvé dans le header, utilisation de tous les clients:', allClientIds);
+        return this.service.findByClientIds(allClientIds);
       }
     }
     

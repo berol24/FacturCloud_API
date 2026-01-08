@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe, BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { Repository } from 'typeorm';
@@ -22,6 +22,31 @@ describe('Factures - E2E Tests', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    
+    // Appliquer les pipes de validation comme dans main.ts
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: {
+          enableImplicitConversion: true,
+        },
+        stopAtFirstError: false,
+        exceptionFactory: (errors) => {
+          const messages = errors.map(error => {
+            const constraints = error.constraints || {};
+            return Object.values(constraints).join(', ');
+          });
+          return new BadRequestException({
+            statusCode: 400,
+            message: 'Validation failed',
+            errors: messages,
+          });
+        },
+      }),
+    );
+    
     await app.init();
 
     userRepo = moduleFixture.get<Repository<User>>(getRepositoryToken(User));

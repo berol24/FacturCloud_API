@@ -12,6 +12,7 @@ export class CreateFactureDto {
   numero_facture: string;
 
   @IsEnum(FactureType)
+  @IsNotEmpty()
   type: FactureType;
 
   @IsString()
@@ -23,18 +24,22 @@ export class CreateFactureDto {
   moyen_paiement?: string;
 
   @IsDateString()
+  @IsNotEmpty()
   date_emission: string;
 
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
   total_ht: number;
 
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
   total_tva: number;
 
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
   total_ttc: number;
 
   @IsString()
@@ -44,6 +49,7 @@ export class CreateFactureDto {
   // ✅ Relations requises
   @Type(() => Number)
   @IsNumber()
+  @IsNotEmpty()
   clientId: number;
 
   @Type(() => Number)

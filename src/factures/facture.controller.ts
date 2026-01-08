@@ -1,42 +1,22 @@
-import { Controller, Post, Body, Get, Param, Req, BadRequestException, UseGuards, HttpCode, NotFoundException, Patch, Res, Delete, ParseIntPipe } from '@nestjs/common';
+import { Controller, Post, Body, Get, Param, Req, BadRequestException, UseGuards, HttpCode, NotFoundException, Patch, Res, Delete, ParseIntPipe, UnauthorizedException } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiBody, ApiBearerAuth, ApiProduces } from '@nestjs/swagger';
 import { FactureService } from './facture.service';
 import { CreateFactureDto } from '../dto/create-facture.dto';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { JwtService } from '@nestjs/jwt';
 import { Facture } from '../entities/Facture';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const PDFDocument = require('pdfkit');
 import { PDFDocument as PDFLib, AFRelationship } from 'pdf-lib';
 
 @Controller('invoices')
-// @UseGuards(JwtAuthGuard) // ⚠️ DÉSACTIVÉ pour tests locaux
-// @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth('JWT-auth')
 export class FactureController {
   constructor(
-    private readonly service: FactureService,
-    private readonly jwtService: JwtService
+    private readonly service: FactureService
   ) {}
   
-  /**
-   * Extrait l'utilisateur du token JWT depuis l'en-tête Authorization
-   */
-  private extractUserFromToken(req: Request & { user?: any }): any {
-    try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return null;
-      }
-      
-      const token = authHeader.substring(7);
-      const decoded = this.jwtService.decode(token) as any;
-      return decoded;
-    } catch (error) {
-      console.warn('Erreur lors du décodage du token:', error);
-      return null;
-    }
-  }
 
   @Post()
   @HttpCode(201)
@@ -62,13 +42,8 @@ export class FactureController {
   @ApiResponse({ status: 400, description: 'Invalid input or unauthorized for this client' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async create(@Req() req: Request & { user?: any }, @Body() dto: CreateFactureDto) {
-    // ⚠️ MODE TEST : Pas de vérification d'auth
     const user = req.user;
-    // Si pas de user, on utilise clientId=1 par défaut pour les tests
-    if (!user && !dto.clientId) {
-      console.log('⚠️ MODE TEST: Création sans authentification, utilisation clientId=1 par défaut');
-      dto.clientId = 1;
-    }
+    
     // authorization: if not saas admin, user must belong to clientId
     if (user && !user.isSaasAdmin) {
       const clientIds = (user.clients || []).map(c => c.clientId);
@@ -84,19 +59,8 @@ export class FactureController {
   @ApiResponse({ status: 200, description: 'List of invoices' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   findAll(@Req() req: Request & { user?: any }) {
-    // Essayer d'abord req.user (si le guard est activé)
-    let user = req.user;
-    
-    // Si pas de user via guard, essayer d'extraire du token manuellement
-    if (!user) {
-      user = this.extractUserFromToken(req);
-    }
-    
-    // Si pas d'utilisateur authentifié, retourner toutes les factures (mode test)
-    if (!user) {
-      console.log('⚠️ MODE TEST: Aucun utilisateur trouvé, retour de toutes les factures');
-      return this.service.findAll();
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
     
     console.log('🔍 [GET /factures] Utilisateur décodé du token:', JSON.stringify({
       sub: user.sub,
@@ -157,13 +121,8 @@ export class FactureController {
   async getEventLogs(
     @Req() req: Request & { user?: any }
   ) {
-    const user = req.user || this.extractUserFromToken(req);
-    
-    // Si pas d'utilisateur, retourner tous les logs (mode test)
-    if (!user) {
-      console.log('⚠️ MODE TEST: Retour de tous les event logs');
-      return this.service.getEventLogs(undefined, 100);
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
     
     // Si admin, voir tous les logs
     if (user.isSaasAdmin) {
@@ -203,12 +162,8 @@ export class FactureController {
     }
 
     // Essayer d'abord req.user (si le guard est activé)
-    let user = req.user;
-    
-    // Si pas de user via guard, essayer d'extraire du token manuellement
-    if (!user) {
-      user = this.extractUserFromToken(req);
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
 
     // Vérifier les permissions si un utilisateur est connecté
     if (user) {
@@ -264,12 +219,8 @@ export class FactureController {
     }
 
     // Essayer d'abord req.user (si le guard est activé)
-    let user = req.user;
-    
-    // Si pas de user via guard, essayer d'extraire du token manuellement
-    if (!user) {
-      user = this.extractUserFromToken(req);
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
 
     // Vérifier les permissions si un utilisateur est connecté
     if (user) {
@@ -338,11 +289,8 @@ export class FactureController {
       throw new NotFoundException(`Invoice with ID or numero_facture "${id}" not found`);
     }
 
-    // Vérifier les permissions et extraire le userId
-    let user = req.user;
-    if (!user) {
-      user = this.extractUserFromToken(req);
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
 
     if (user && !user.isSaasAdmin) {
       if (user.clients && user.clients.length > 0) {
@@ -382,11 +330,8 @@ export class FactureController {
       throw new NotFoundException(`Invoice with ID or numero_facture "${id}" not found`);
     }
 
-    // Vérifier les permissions et extraire le userId
-    let user = req.user;
-    if (!user) {
-      user = this.extractUserFromToken(req);
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
 
     if (user && !user.isSaasAdmin) {
       if (user.clients && user.clients.length > 0) {
@@ -425,11 +370,8 @@ export class FactureController {
       throw new NotFoundException(`Invoice with ID or numero_facture "${id}" not found`);
     }
 
-    // Vérifier les permissions et extraire le userId
-    let user = req.user;
-    if (!user) {
-      user = this.extractUserFromToken(req);
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
 
     if (user && !user.isSaasAdmin) {
       if (user.clients && user.clients.length > 0) {
@@ -515,11 +457,8 @@ export class FactureController {
       throw new BadRequestException('Invoice must be published to download PDF. Current state: ' + facture.etat);
     }
 
-    // Vérifier les permissions
-    let user = req.user;
-    if (!user) {
-      user = this.extractUserFromToken(req);
-    }
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
 
     if (user && !user.isSaasAdmin) {
       if (user.clients && user.clients.length > 0) {
@@ -1212,7 +1151,8 @@ export class FactureController {
       throw new BadRequestException('Invalid invoice ID');
     }
     
-    const user = req.user || this.extractUserFromToken(req);
+    // Le guard JWT garantit que req.user existe
+    const user = req.user;
     return this.service.addPaiement(invoiceId, body.moyen, body.montant, body.reference, user?.sub);
   }
 

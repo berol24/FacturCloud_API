@@ -94,13 +94,14 @@ export class FactureService {
     }
 
     // ✅ Créer la facture avec les relations mappées
+    // Les validations sont déjà faites par le ValidationPipe et le DTO
     const facture = this.factureRepo.create({
       numero_facture: createDto.numero_facture,
       type: createDto.type,
       date_emission: new Date(createDto.date_emission),
-      total_ht: createDto.total_ht.toString(),
-      total_tva: createDto.total_tva.toString(),
-      total_ttc: createDto.total_ttc.toString(),
+      total_ht: String(createDto.total_ht ?? 0),
+      total_tva: String(createDto.total_tva ?? 0),
+      total_ttc: String(createDto.total_ttc ?? 0),
       devise: createDto.devise,
       client: client, // ✅ Assigner l'objet Client
       etat: 'brouillon', // ✅ État par défaut

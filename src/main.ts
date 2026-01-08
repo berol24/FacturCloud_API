@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ConsoleLogger, ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, ValidationPipe, BadRequestException } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
@@ -30,6 +30,22 @@ async function bootstrap() {
       whitelist: true,             // supprime les propriétés non présentes dans le DTO
       forbidNonWhitelisted: true,  // renvoie une erreur si des propriétés non autorisées sont présentes
       transform: true,             // transforme les types automatiquement (ex: string → number)
+      transformOptions: {
+        enableImplicitConversion: true, // Permet la conversion automatique des types
+      },
+      stopAtFirstError: false,    // Retourne toutes les erreurs de validation
+      exceptionFactory: (errors) => {
+        // Formater les erreurs de validation pour retourner 400 au lieu de 500
+        const messages = errors.map(error => {
+          const constraints = error.constraints || {};
+          return Object.values(constraints).join(', ');
+        });
+        return new BadRequestException({
+          statusCode: 400,
+          message: 'Validation failed',
+          errors: messages,
+        });
+      },
     }),
   );
 

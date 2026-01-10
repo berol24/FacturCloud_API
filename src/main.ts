@@ -17,7 +17,10 @@ async function bootstrap() {
 
   // Enable CORS for Angular frontend
   app.enableCors({
-    origin: 'http://localhost:4200',
+    origin: [
+      'http://localhost:4200',
+      'https://app.groupe10.glassworks-playground.fr'
+    ],
     credentials: true,
   });
 

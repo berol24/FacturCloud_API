@@ -132,16 +132,23 @@ MyInvoice utilise le **profil BASIC** de Factur-X, qui contient :
 
 ### Phase 3 : Publication (`publie`)
 
-- ✅ **Numéro de facture unique attribué** (ex: `FAC-2025-001`)
+- ✅ **Numéro de facture unique attribué automatiquement** (ex: `FAC-2026-00001`)
+- ✅ **Format légal français** : `FAC-AAAA-NNNNN` (préfixe-année-numéro)
 - ✅ **Date d'émission définie** (date de publication)
 - ✅ **PDF Factur-X généré automatiquement**
 - ❌ **La facture est FERMÉE** : plus aucune modification possible
 
 **Règles strictes :**
-- Le numéro de facture est **incrémental** et **unique**
+- Le numéro de facture est **généré automatiquement** lors de la publication
+- Le numéro est **incrémental** et **unique** par client et par année
 - Le numéro ne peut **jamais être répété**
-- Le numéro augmente toujours (ex: `FAC-2025-001`, `FAC-2025-002`, `FAC-2025-003`)
+- Le numéro augmente toujours (ex: `FAC-2026-00001`, `FAC-2026-00002`, `FAC-2026-00003`)
+- **Conforme à l'Article 242 nonies A de l'annexe II du CGI**
 - Une fois publiée, la facture est **figée définitivement**
+
+**Format de numérotation :**
+- **Factures** : `FAC-2026-00001`, `FAC-2026-00002`, etc.
+- **Avoirs** : `AVOIR-2026-00001`, `AVOIR-2026-00002`, etc.
 
 **En cas d'erreur après publication :**
 Si vous avez commis une erreur sur une facture publiée, vous devez :
@@ -150,9 +157,9 @@ Si vous avez commis une erreur sur une facture publiée, vous devez :
 
 **Exemple :**
 ```
-FAC-2025-066 : 100,00 € (erreur)
-AVOIR-2025-067 : -100,00 € (annule la facture 066)
-FAC-2025-068 : 150,00 € (remplace la facture 066)
+FAC-2026-00066 : 100,00 € (erreur)
+AVOIR-2026-00067 : -100,00 € (annule la facture 066)
+FAC-2026-00068 : 150,00 € (remplace la facture 066)
 ```
 
 ### Phase 4 : Suivi du paiement (à partir de septembre 2026)

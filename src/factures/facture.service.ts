@@ -96,7 +96,7 @@ export class FactureService {
     // ✅ Créer la facture avec les relations mappées
     // Les validations sont déjà faites par le ValidationPipe et le DTO
     const facture = this.factureRepo.create({
-      numero_facture: createDto.numero_facture,
+      numero_facture: createDto.numero_facture || `TEMP-${Date.now()}`, // Numéro temporaire, sera remplacé à la publication
       type: createDto.type,
       date_emission: new Date(createDto.date_emission),
       total_ht: String(createDto.total_ht ?? 0),
@@ -516,6 +516,40 @@ export class FactureService {
   }
 
   /**
+   * Générer un numéro de facture conforme aux exigences légales françaises
+   * Format: FAC-AAAA-NNNNN (ex: FAC-2026-00001)
+   */
+  private async generateInvoiceNumber(clientId: number, type: 'facture' | 'avoir'): Promise<string> {
+    const year = new Date().getFullYear();
+    const prefix = type === 'avoir' ? 'AVOIR' : 'FAC';
+    
+    // Récupérer le dernier numéro de facture pour ce client et cette année
+    const lastInvoice = await this.factureRepo
+      .createQueryBuilder('facture')
+      .where('facture.clientId = :clientId', { clientId })
+      .andWhere('facture.numero_facture LIKE :pattern', { pattern: `${prefix}-${year}-%` })
+      .andWhere('facture.etat = :etat', { etat: 'publie' })
+      .orderBy('facture.numero_facture', 'DESC')
+      .getOne();
+
+    let nextNumber = 1;
+    if (lastInvoice && lastInvoice.numero_facture) {
+      // Extraire le numéro de la dernière facture
+      const match = lastInvoice.numero_facture.match(/-([0-9]+)$/);
+      if (match) {
+        nextNumber = parseInt(match[1], 10) + 1;
+      }
+    }
+
+    // Formater avec des zéros devant (5 chiffres)
+    const formattedNumber = String(nextNumber).padStart(5, '0');
+    const invoiceNumber = `${prefix}-${year}-${formattedNumber}`;
+    
+    console.log(`[FACTURE SERVICE] 📋 Numéro de facture généré: ${invoiceNumber}`);
+    return invoiceNumber;
+  }
+
+  /**
    * Publier une facture (passer de finalisé à publié)
    */
   async publish(id: number, userId?: number) {
@@ -533,6 +567,15 @@ export class FactureService {
       throw new BadRequestException(`Facture cannot be published. Current state: ${facture.etat}`);
     }
 
+    // ✅ Générer le numéro de facture légal si c'est un numéro temporaire ou absent
+    if (!facture.numero_facture || facture.numero_facture.startsWith('TEMP-')) {
+      facture.numero_facture = await this.generateInvoiceNumber(
+        facture.client.id,
+        facture.type as 'facture' | 'avoir'
+      );
+      console.log(`[FACTURE SERVICE] 📋 Numéro de facture attribué: ${facture.numero_facture}`);
+    }
+
     // Mettre à jour l'état et la date de publication
     facture.etat = 'publie' as any;
     facture.publish_date = new Date();
@@ -544,7 +587,7 @@ export class FactureService {
     // 📋 Créer les métadonnées Factur-X
     await this.createFacturXMeta(facture);
 
-    console.log(`[FACTURE SERVICE] ✅ Facture ${id} publiée`);
+    console.log(`[FACTURE SERVICE] ✅ Facture ${id} publiée avec numéro ${facture.numero_facture}`);
 
     return this.factureRepo.findOne({
       where: { id },

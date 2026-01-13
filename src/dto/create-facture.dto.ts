@@ -8,8 +8,8 @@ export enum FactureType {
 
 export class CreateFactureDto {
   @IsString()
-  @IsNotEmpty()
-  numero_facture: string;
+  @IsOptional()
+  numero_facture?: string;
 
   @IsEnum(FactureType)
   @IsNotEmpty()

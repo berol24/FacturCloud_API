@@ -5,9 +5,10 @@ import { CreateFactureDto } from '../dto/create-facture.dto';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Facture } from '../entities/Facture';
+import * as fs from 'fs';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const PDFDocument = require('pdfkit');
-import { PDFDocument as PDFLib, AFRelationship } from 'pdf-lib';
+import { PDFDocument as PDFLib, AFRelationship, PDFArray, PDFName, PDFString } from 'pdf-lib';
 
 @Controller('invoices')
 @UseGuards(JwtAuthGuard)
@@ -477,18 +478,57 @@ export class FactureController {
     const facturXml = this.generateFacturXXml(facture);
 
     // Générer le PDF en mémoire (pour pouvoir y ajouter le XML)
-    const doc = new PDFDocument({ 
-      size: 'A4', 
-      margin: 40,
-      info: {
-        Title: `Facture ${facture.numero_facture || facture.id}`,
-        Author: 'FacturCloud',
-        Subject: 'Facture électronique - Format Factur-X',
-        Keywords: 'facture, factur-x, invoice, xml',
-        Creator: 'FacturCloud - Factur-X Generator',
-        Producer: 'PDFKit + pdf-lib + Factur-X'
+      const doc = new PDFDocument({ 
+        size: 'A4', 
+        margin: 40,
+        info: {
+          Title: `Facture ${facture.numero_facture || facture.id}`,
+          Author: 'FacturCloud',
+          Subject: 'Facture électronique - Format Factur-X',
+          Keywords: 'facture, factur-x, invoice, xml',
+          Creator: 'FacturCloud - Factur-X Generator',
+          Producer: 'PDFKit'
+        }
+      });
+
+    // PDF/A-3: éviter les polices standard (Helvetica) non embarquées.
+    // On tente d'utiliser des polices système (dans le conteneur Linux) pour qu'elles soient embarquées.
+    let regularFontName = 'Helvetica';
+    let boldFontName = 'Helvetica-Bold';
+    try {
+      const candidates = [
+        {
+          regular: '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+          bold: '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        },
+        {
+          regular: '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+          bold: '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        },
+      ];
+
+      for (const c of candidates) {
+        if (fs.existsSync(c.regular) && fs.existsSync(c.bold)) {
+          doc.registerFont('MyInvoice-Regular', c.regular);
+          doc.registerFont('MyInvoice-Bold', c.bold);
+          regularFontName = 'MyInvoice-Regular';
+          boldFontName = 'MyInvoice-Bold';
+          break;
+        }
       }
-    });
+
+      const originalFont = doc.font.bind(doc);
+      doc.font = (name: any, ...args: any[]) => {
+        if (name === 'Helvetica') return originalFont(regularFontName, ...args);
+        if (name === 'Helvetica-Bold') return originalFont(boldFontName, ...args);
+        return originalFont(name, ...args);
+      };
+
+      // Définir une police par défaut dès le début
+      doc.font(regularFontName);
+    } catch {
+      // Si les polices ne sont pas disponibles, on garde Helvetica (mais PDF/A pourra échouer)
+    }
 
     // Collecter le PDF en mémoire
     const chunks: Buffer[] = [];
@@ -787,40 +827,68 @@ export class FactureController {
 
     // ===== BADGE FACTUR-X =====
     doc.font('Helvetica').fontSize(6).fillColor(accentBlue);
-    doc.text('📋 Format Factur-X (PDF + XML intégré)', pageWidth - margin - 120, footerY - 25, { align: 'right', width: 120 });
+    doc.text('Format Factur-X (PDF + XML intégré)', pageWidth - margin - 120, footerY - 25, { align: 'right', width: 120 });
 
     // Finaliser le document PDFKit
     doc.end();
 
     // Attendre que le PDF soit généré
-    const pdfBuffer = await pdfPromise;
+    let visualPdfBuffer = await pdfPromise;
 
-    // Utiliser pdf-lib pour ajouter le XML Factur-X en pièce jointe
-    const pdfDoc = await PDFLib.load(pdfBuffer);
-    
-    // Ajouter le fichier XML en pièce jointe
-    await pdfDoc.attach(
-      Buffer.from(facturXml, 'utf-8'),
-      'factur-x.xml',
-      {
-        mimeType: 'application/xml',
-        description: 'Factur-X XML Data (EN 16931)',
-        afRelationship: AFRelationship.Data,
-        creationDate: new Date(),
-        modificationDate: new Date(),
+    // PDF/A-3: ajouter un OutputIntent sRGB (profil ICC) pour autoriser DeviceRGB.
+    // On modifie le PDF AVANT l'envoi au microservice, pour éviter de perdre l'attachement Factur-X ensuite.
+    visualPdfBuffer = await this.addSrgbOutputIntentIfMissing(visualPdfBuffer);
+
+    // ================== Intégration avec le microservice Factur-X ==================
+    // Le microservice reçoit le PDF visuel + le XML et renvoie un PDF Factur-X conforme.
+    let finalPdfBytes: Uint8Array | Buffer = visualPdfBuffer;
+    const facturxUrl = process.env.FACTURX_SERVICE_URL;
+
+    if (facturxUrl) {
+      try {
+        const payload = {
+          pdfBase64: visualPdfBuffer.toString('base64'),
+          xml: facturXml,
+          filename: `facture-${facture.numero_facture || facture.id}.pdf`,
+        };
+
+        // Log du XML pour debug
+        console.log('[FacturX] 📄 XML généré (premiers 500 caractères):', facturXml.substring(0, 500));
+        console.log('[FacturX] 📏 Taille du XML:', facturXml.length, 'caractères');
+
+        // Utiliser fetch global si disponible (Node >= 18)
+        const anyGlobal: any = globalThis as any;
+        const fetchFn: any = anyGlobal.fetch;
+
+        if (!fetchFn) {
+          console.warn('[FacturX] ⚠️ fetch non disponible, envoi du PDF sans enveloppe Factur-X');
+        } else {
+          const response = await fetchFn(`${facturxUrl.replace(/\/$/, '')}/generate`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            console.error('[FacturX] ⚠️ Le microservice a renvoyé une erreur', response.status, await response.text());
+          } else {
+            const data = await response.json();
+            if (data && typeof data.pdfBase64 === 'string') {
+              finalPdfBytes = Buffer.from(data.pdfBase64, 'base64');
+              console.log('[FacturX] ✅ PDF Factur-X généré via microservice');
+            } else {
+              console.error('[FacturX] ⚠️ Réponse invalide du microservice, champ pdfBase64 manquant');
+            }
+          }
+        }
+      } catch (error) {
+        console.error('[FacturX] ⚠️ Erreur lors de l\'appel au microservice Factur-X, fallback sur le PDF visuel :', error);
       }
-    );
-
-    // Ajouter les métadonnées XMP pour Factur-X
-    pdfDoc.setTitle(`Facture ${facture.numero_facture || facture.id}`);
-    pdfDoc.setAuthor('FacturCloud');
-    pdfDoc.setSubject('Facture électronique - Format Factur-X');
-    pdfDoc.setKeywords(['facture', 'factur-x', 'invoice', 'xml', 'EN16931']);
-    pdfDoc.setCreator('FacturCloud - Factur-X Generator');
-    pdfDoc.setProducer('PDFKit + pdf-lib + Factur-X');
-
-    // Générer le PDF final avec XML intégré
-    const finalPdfBytes = await pdfDoc.save();
+    } else {
+      console.warn('[FacturX] ⚠️ FACTURX_SERVICE_URL non défini, envoi du PDF visuel sans enveloppe Factur-X');
+    }
 
     // Enregistrer le PDF dans la table PDF
     try {
@@ -834,8 +902,9 @@ export class FactureController {
     const filename = `facture-${facture.numero_facture || facture.id}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.setHeader('Content-Length', finalPdfBytes.length);
-    res.send(Buffer.from(finalPdfBytes));
+    const bufferToSend = Buffer.from(finalPdfBytes);
+    res.setHeader('Content-Length', bufferToSend.length);
+    res.send(bufferToSend);
   }
 
   @Get(':id/xml')
@@ -876,11 +945,14 @@ export class FactureController {
   }
 
   /**
-   * Génère le XML Factur-X conforme au standard EN 16931
+   * Génère le XML Factur-X conforme au standard EN 16931 profil BASIC
+   * Basé sur le modèle fourni par le professeur
+   * client = vendeur (SellerTradeParty)
+   * compte = acheteur (BuyerTradeParty)
    */
   private generateFacturXXml(invoice: Facture): string {
-    const emetteur = invoice.client;
-    const destinataire = invoice.compte;
+    const vendeur = invoice.client;
+    const acheteur = invoice.compte;
     const articles = invoice.factureArticles || [];
     
     const issueDate = this.formatDateXml(invoice.date_emission || invoice.created_at);
@@ -890,110 +962,158 @@ export class FactureController {
     const totalTVA = Number(invoice.total_tva) || 0;
     const totalTTC = Number(invoice.total_ttc) || 0;
 
-    // Calcul des lignes avec TVA
+    // Générer les lignes d'articles
     const lignesXml = articles.map((article, index) => {
       const qty = Number(article.quantite) || 1;
       const price = Number(article.prix_unitaire) || 0;
       const tva = Number(article.tva) || 20;
       const lineTotal = qty * price;
-      const lineTVA = lineTotal * (tva / 100);
 
       return `
-        <ram:IncludedSupplyChainTradeLineItem>
-          <ram:AssociatedDocumentLineDocument>
-            <ram:LineID>${index + 1}</ram:LineID>
-          </ram:AssociatedDocumentLineDocument>
-          <ram:SpecifiedTradeProduct>
-            <ram:Name>${this.escapeXml(article.description || article.article?.nom || 'Article')}</ram:Name>
-          </ram:SpecifiedTradeProduct>
-          <ram:SpecifiedLineTradeAgreement>
-            <ram:NetPriceProductTradePrice>
-              <ram:ChargeAmount>${price.toFixed(2)}</ram:ChargeAmount>
-            </ram:NetPriceProductTradePrice>
-          </ram:SpecifiedLineTradeAgreement>
-          <ram:SpecifiedLineTradeDelivery>
-            <ram:BilledQuantity unitCode="C62">${qty}</ram:BilledQuantity>
-          </ram:SpecifiedLineTradeDelivery>
-          <ram:SpecifiedLineTradeSettlement>
-            <ram:ApplicableTradeTax>
-              <ram:TypeCode>VAT</ram:TypeCode>
-              <ram:CategoryCode>S</ram:CategoryCode>
-              <ram:RateApplicablePercent>${tva.toFixed(2)}</ram:RateApplicablePercent>
-            </ram:ApplicableTradeTax>
-            <ram:SpecifiedTradeSettlementLineMonetarySummation>
-              <ram:LineTotalAmount>${lineTotal.toFixed(2)}</ram:LineTotalAmount>
-            </ram:SpecifiedTradeSettlementLineMonetarySummation>
-          </ram:SpecifiedLineTradeSettlement>
-        </ram:IncludedSupplyChainTradeLineItem>`;
+    <ram:IncludedSupplyChainTradeLineItem>
+      <ram:AssociatedDocumentLineDocument>
+        <ram:LineID>LI-${String(index).padStart(4, '0')}</ram:LineID>
+      </ram:AssociatedDocumentLineDocument>
+      <ram:SpecifiedTradeProduct>
+        <ram:Name>${this.escapeXml(article.description || article.article?.nom || 'Article')}</ram:Name>
+      </ram:SpecifiedTradeProduct>
+      <ram:SpecifiedLineTradeAgreement>
+        <ram:NetPriceProductTradePrice>
+          <ram:ChargeAmount currencyID="EUR">${price.toFixed(2)}</ram:ChargeAmount>
+          <ram:BasisQuantity unitCode="C62">${qty}</ram:BasisQuantity>
+        </ram:NetPriceProductTradePrice>
+      </ram:SpecifiedLineTradeAgreement>
+      <ram:SpecifiedLineTradeDelivery>
+        <ram:BilledQuantity unitCode="C62">${qty}</ram:BilledQuantity>
+      </ram:SpecifiedLineTradeDelivery>
+      <ram:SpecifiedLineTradeSettlement>
+        <ram:ApplicableTradeTax>
+          <ram:TypeCode>VAT</ram:TypeCode>
+          <ram:CategoryCode>S</ram:CategoryCode>
+          <ram:RateApplicablePercent>${tva.toFixed(2)}</ram:RateApplicablePercent>
+        </ram:ApplicableTradeTax>
+        <ram:SpecifiedTradeSettlementLineMonetarySummation>
+          <ram:LineTotalAmount currencyID="EUR">${lineTotal.toFixed(2)}</ram:LineTotalAmount>
+        </ram:SpecifiedTradeSettlementLineMonetarySummation>
+      </ram:SpecifiedLineTradeSettlement>
+    </ram:IncludedSupplyChainTradeLineItem>`;
     }).join('');
 
+    // Construire l'adresse du vendeur (client)
+    let sellerAddressXml = '<ram:PostalTradeAddress>';
+    if (vendeur?.code_postal) {
+      sellerAddressXml += `<ram:PostcodeCode>${vendeur.code_postal}</ram:PostcodeCode>`;
+    }
+    if (vendeur?.adresse_ligne1) {
+      sellerAddressXml += `<ram:LineOne>${this.escapeXml(vendeur.adresse_ligne1)}</ram:LineOne>`;
+    }
+    if (vendeur?.adresse_ligne2) {
+      sellerAddressXml += `<ram:LineTwo>${this.escapeXml(vendeur.adresse_ligne2)}</ram:LineTwo>`;
+    }
+    if (vendeur?.ville) {
+      sellerAddressXml += `<ram:CityName>${this.escapeXml(vendeur.ville)}</ram:CityName>`;
+    }
+    sellerAddressXml += '<ram:CountryID>FR</ram:CountryID>';
+    sellerAddressXml += '</ram:PostalTradeAddress>';
+
+    // Construire l'adresse de l'acheteur (compte)
+    let buyerAddressXml = '<ram:PostalTradeAddress>';
+    if (acheteur?.code_postal) {
+      buyerAddressXml += `<ram:PostcodeCode>${acheteur.code_postal}</ram:PostcodeCode>`;
+    }
+    if (acheteur?.adresse_ligne1) {
+      buyerAddressXml += `<ram:LineOne>${this.escapeXml(acheteur.adresse_ligne1)}</ram:LineOne>`;
+    }
+    if (acheteur?.adresse_ligne2) {
+      buyerAddressXml += `<ram:LineTwo>${this.escapeXml(acheteur.adresse_ligne2)}</ram:LineTwo>`;
+    }
+    if (acheteur?.ville) {
+      buyerAddressXml += `<ram:CityName>${this.escapeXml(acheteur.ville)}</ram:CityName>`;
+    }
+    buyerAddressXml += '<ram:CountryID>FR</ram:CountryID>';
+    buyerAddressXml += '</ram:PostalTradeAddress>';
+
+    // IBAN pour les moyens de paiement (du vendeur = client)
+    const ibanXml = '';
+
+    // Notes de la facture
+    const notesXml = '';
+
+    const sellerVatNumber = this.computeFrenchVatFromSiret(vendeur?.siret);
+    const sellerVatXml = sellerVatNumber ? `
+        <ram:SpecifiedTaxRegistration>
+          <ram:ID schemeID="VA">${sellerVatNumber}</ram:ID>
+        </ram:SpecifiedTaxRegistration>` : '';
+
+    // XSD: ApplicableHeaderTradeDelivery est attendu entre Agreement et Settlement.
+    // Schematron PEPPOL: éviter un élément vide → on met une date de livraison (au minimum).
+    const deliveryXml = `
+    <ram:ApplicableHeaderTradeDelivery>
+      <ram:ActualDeliverySupplyChainEvent>
+        <ram:OccurrenceDateTime>
+          <udt:DateTimeString format="102">${issueDate}</udt:DateTimeString>
+        </ram:OccurrenceDateTime>
+      </ram:ActualDeliverySupplyChainEvent>
+    </ram:ApplicableHeaderTradeDelivery>`;
+
     return `<?xml version="1.0" encoding="UTF-8"?>
-<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
-  xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
-  xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
-  xmlns:xs="http://www.w3.org/2001/XMLSchema"
-  xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
-  
+<rsm:CrossIndustryInvoice xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <rsm:ExchangedDocumentContext>
     <ram:GuidelineSpecifiedDocumentContextParameter>
-      <ram:ID>urn:factur-x.eu:1p0:basic</ram:ID>
+      <ram:ID>urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic</ram:ID>
     </ram:GuidelineSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
-  
   <rsm:ExchangedDocument>
     <ram:ID>${this.escapeXml(invoice.numero_facture || 'F-' + invoice.id)}</ram:ID>
     <ram:TypeCode>380</ram:TypeCode>
     <ram:IssueDateTime>
       <udt:DateTimeString format="102">${issueDate}</udt:DateTimeString>
-    </ram:IssueDateTime>
+    </ram:IssueDateTime>${notesXml}
   </rsm:ExchangedDocument>
-  
-  <rsm:SupplyChainTradeTransaction>
-    ${lignesXml}
-    
+  <rsm:SupplyChainTradeTransaction>${lignesXml}
     <ram:ApplicableHeaderTradeAgreement>
-      <ram:SellerTradeParty>
-        <ram:Name>${this.escapeXml(emetteur?.raison_sociale || emetteur?.nom || 'Émetteur')}</ram:Name>
-        ${emetteur?.siret ? `<ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${emetteur.siret}</ram:ID></ram:SpecifiedLegalOrganization>` : ''}
-        <ram:PostalTradeAddress>
-          ${emetteur?.adresse_ligne1 ? `<ram:LineOne>${this.escapeXml(emetteur.adresse_ligne1)}</ram:LineOne>` : ''}
-          ${emetteur?.code_postal ? `<ram:PostcodeCode>${emetteur.code_postal}</ram:PostcodeCode>` : ''}
-          ${emetteur?.ville ? `<ram:CityName>${this.escapeXml(emetteur.ville)}</ram:CityName>` : ''}
-          <ram:CountryID>FR</ram:CountryID>
-        </ram:PostalTradeAddress>
-        ${emetteur?.email ? `<ram:URIUniversalCommunication><ram:URIID schemeID="EM">${this.escapeXml(emetteur.email)}</ram:URIID></ram:URIUniversalCommunication>` : ''}
+      <ram:SellerTradeParty>${vendeur?.siret ? `
+        <ram:ID schemeID="0002">${vendeur.siret}</ram:ID>
+        <ram:GlobalID schemeID="0002">${vendeur.siret}</ram:GlobalID>` : ''}
+        <ram:Name>${this.escapeXml(vendeur?.raison_sociale || vendeur?.nom || 'Vendeur')}</ram:Name>${vendeur?.siret ? `
+        <ram:SpecifiedLegalOrganization>
+          <ram:ID schemeID="0002">${vendeur.siret}</ram:ID>
+        </ram:SpecifiedLegalOrganization>` : ''}
+        ${sellerAddressXml}${sellerVatXml}
       </ram:SellerTradeParty>
-      
-      <ram:BuyerTradeParty>
-        <ram:Name>${this.escapeXml(destinataire?.destinataire_facture || destinataire?.raison_sociale || 'Destinataire')}</ram:Name>
-        ${destinataire?.siret ? `<ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${destinataire.siret}</ram:ID></ram:SpecifiedLegalOrganization>` : ''}
-        <ram:PostalTradeAddress>
-          ${destinataire?.adresse_ligne1 ? `<ram:LineOne>${this.escapeXml(destinataire.adresse_ligne1)}</ram:LineOne>` : ''}
-          ${destinataire?.code_postal ? `<ram:PostcodeCode>${destinataire.code_postal}</ram:PostcodeCode>` : ''}
-          ${destinataire?.ville ? `<ram:CityName>${this.escapeXml(destinataire.ville)}</ram:CityName>` : ''}
-          <ram:CountryID>FR</ram:CountryID>
-        </ram:PostalTradeAddress>
+      <ram:BuyerTradeParty>${acheteur?.siret ? `
+        <ram:ID schemeID="0002">${acheteur.siret}</ram:ID>` : ''}
+        <ram:Name>${this.escapeXml(acheteur?.raison_sociale || acheteur?.destinataire_facture || 'Client')}</ram:Name>${acheteur?.siret ? `
+        <ram:SpecifiedLegalOrganization>
+          <ram:ID schemeID="0002">${acheteur.siret}</ram:ID>
+        </ram:SpecifiedLegalOrganization>` : ''}
+        ${buyerAddressXml}
       </ram:BuyerTradeParty>
     </ram:ApplicableHeaderTradeAgreement>
-    
-    <ram:ApplicableHeaderTradeDelivery/>
-    
+    ${deliveryXml}
     <ram:ApplicableHeaderTradeSettlement>
-      <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
-      ${invoice.moyen_paiement ? `<ram:SpecifiedTradePaymentTerms><ram:Description>${this.escapeXml(invoice.moyen_paiement)}</ram:Description></ram:SpecifiedTradePaymentTerms>` : ''}
+      <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>${ibanXml}
       <ram:ApplicableTradeTax>
-        <ram:CalculatedAmount>${totalTVA.toFixed(2)}</ram:CalculatedAmount>
+        <ram:CalculatedAmount currencyID="EUR">${totalTVA.toFixed(2)}</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
-        <ram:BasisAmount>${totalHT.toFixed(2)}</ram:BasisAmount>
+        <ram:BasisAmount currencyID="EUR">${totalHT.toFixed(2)}</ram:BasisAmount>
         <ram:CategoryCode>S</ram:CategoryCode>
+        <ram:DueDateTypeCode>72</ram:DueDateTypeCode>
         <ram:RateApplicablePercent>20.00</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
+      <ram:SpecifiedTradePaymentTerms>
+        <ram:Description>${invoice.moyen_paiement ? this.escapeXml(invoice.moyen_paiement) : ''}</ram:Description>
+        <ram:DueDateDateTime>
+          <udt:DateTimeString format="102">${dueDate}</udt:DateTimeString>
+        </ram:DueDateDateTime>
+      </ram:SpecifiedTradePaymentTerms>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
-        <ram:LineTotalAmount>${totalHT.toFixed(2)}</ram:LineTotalAmount>
-        <ram:TaxBasisTotalAmount>${totalHT.toFixed(2)}</ram:TaxBasisTotalAmount>
+        <ram:LineTotalAmount currencyID="EUR">${totalHT.toFixed(2)}</ram:LineTotalAmount>
+        <ram:AllowanceTotalAmount currencyID="EUR">0.00</ram:AllowanceTotalAmount>
+        <ram:TaxBasisTotalAmount currencyID="EUR">${totalHT.toFixed(2)}</ram:TaxBasisTotalAmount>
         <ram:TaxTotalAmount currencyID="EUR">${totalTVA.toFixed(2)}</ram:TaxTotalAmount>
-        <ram:GrandTotalAmount>${totalTTC.toFixed(2)}</ram:GrandTotalAmount>
-        <ram:DuePayableAmount>${totalTTC.toFixed(2)}</ram:DuePayableAmount>
+        <ram:GrandTotalAmount currencyID="EUR">${totalTTC.toFixed(2)}</ram:GrandTotalAmount>
+        <ram:DuePayableAmount currencyID="EUR">${totalTTC.toFixed(2)}</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
     </ram:ApplicableHeaderTradeSettlement>
   </rsm:SupplyChainTradeTransaction>
@@ -1010,6 +1130,80 @@ export class FactureController {
     if (!date) return new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const d = new Date(date);
     return d.toISOString().slice(0, 10).replace(/-/g, '');
+  }
+
+  private findSrgbIccProfilePath(): string | null {
+    const candidates = [
+      '/usr/share/color/icc/sRGB.icc',
+      '/usr/share/color/icc/colord/sRGB.icc',
+      '/usr/share/color/icc/ghostscript/srgb.icc',
+      '/usr/share/color/icc/ghostscript/sRGB.icc',
+      '/usr/share/color/icc/srgb.icc',
+    ];
+
+    for (const p of candidates) {
+      try {
+        if (fs.existsSync(p)) return p;
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  }
+
+  private async addSrgbOutputIntentIfMissing(pdfBytes: Buffer): Promise<Buffer> {
+    try {
+      const pdfDoc = await PDFLib.load(pdfBytes);
+      const ctx: any = (pdfDoc as any).context;
+
+      const existing = (pdfDoc as any).catalog?.lookup?.(PDFName.of('OutputIntents'), PDFArray);
+      if (existing) return pdfBytes;
+
+      const iccPath = this.findSrgbIccProfilePath();
+      if (!iccPath) {
+        console.warn('[PDF/A] ⚠️ Profil ICC sRGB introuvable dans le conteneur, OutputIntent non ajouté');
+        return pdfBytes;
+      }
+
+      const iccBytes = fs.readFileSync(iccPath);
+      // N=3 pour RGB
+      const iccStream = ctx.flateStream(iccBytes, { N: 3 });
+      const iccRef = ctx.register(iccStream);
+
+      const outputIntentDict = ctx.obj({
+        Type: PDFName.of('OutputIntent'),
+        S: PDFName.of('GTS_PDFA3'),
+        OutputConditionIdentifier: PDFString.of('sRGB IEC61966-2.1'),
+        Info: PDFString.of('sRGB IEC61966-2.1'),
+        DestOutputProfile: iccRef,
+      });
+      const oiRef = ctx.register(outputIntentDict);
+
+      const arr = ctx.obj([oiRef]);
+      (pdfDoc as any).catalog.set(PDFName.of('OutputIntents'), arr);
+
+      const out = await pdfDoc.save();
+      return Buffer.from(out);
+    } catch (e) {
+      console.warn('[PDF/A] ⚠️ Impossible d\'ajouter OutputIntent sRGB:', e);
+      return pdfBytes;
+    }
+  }
+
+  private computeFrenchVatFromSiret(siret: string | null | undefined): string | null {
+    if (!siret) return null;
+    const digits = String(siret).replace(/\D/g, '');
+    if (digits.length < 9) return null;
+
+    const siren = digits.slice(0, 9);
+    const sirenNumber = Number(siren);
+    if (!Number.isFinite(sirenNumber)) return null;
+
+    // Numéro de TVA FR: FR + clé (2 chiffres) + SIREN
+    // clé = (12 + 3*(SIREN mod 97)) mod 97
+    const key = (12 + 3 * (sirenNumber % 97)) % 97;
+    const keyStr = String(key).padStart(2, '0');
+    return `FR${keyStr}${siren}`;
   }
 
   private formatEuro(amount: number): string {

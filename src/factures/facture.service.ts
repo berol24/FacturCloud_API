@@ -224,6 +224,12 @@ export class FactureService {
   findAll() {
     return this.factureRepo.find({
       relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
+      order: {
+        publish_date: 'DESC',
+        date_emission: 'DESC',
+        created_at: 'DESC',
+        id: 'DESC',
+      },
     });
   }
 
@@ -231,6 +237,12 @@ export class FactureService {
     return this.factureRepo.find({
       where: { client: { id: clientId } },
       relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
+      order: {
+        publish_date: 'DESC',
+        date_emission: 'DESC',
+        created_at: 'DESC',
+        id: 'DESC',
+      },
     });
   }
 
@@ -246,6 +258,10 @@ export class FactureService {
       .leftJoinAndSelect('facture.factureArticles', 'factureArticles')
       .leftJoinAndSelect('factureArticles.article', 'article')
       .where('client.id IN (:...clientIds)', { clientIds })
+      .orderBy('facture.publish_date', 'DESC')
+      .addOrderBy('facture.date_emission', 'DESC')
+      .addOrderBy('facture.created_at', 'DESC')
+      .addOrderBy('facture.id', 'DESC')
       .getMany();
   }
 
@@ -559,7 +575,7 @@ export class FactureService {
       
       // Vérifier si ce numéro existe déjà
       const existing = await this.factureRepo.findOne({
-        where: { numero_facture: invoiceNumber },
+        where: { client: { id: clientId }, numero_facture: invoiceNumber },
       });
       
       if (!existing) {

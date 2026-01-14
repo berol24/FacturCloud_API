@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, OneToMany, Index } from 'typeorm';
 import { Client } from './Client';
 import { Compte } from './Compte';
 import { FactureArticle } from './FactureArticle';
@@ -8,6 +8,7 @@ import { FacturXMeta } from './FacturXMeta';
 import { Conditions } from './Conditions';
 
 @Entity('Facture')
+@Index(['client', 'numero_facture'], { unique: true })
 export class Facture {
   @PrimaryGeneratedColumn()
   id: number;
@@ -18,7 +19,8 @@ export class Facture {
   @ManyToOne(() => Compte, c => c.factures)
   compte: Compte;
 
-  @Column({ length: 50, unique: true })
+  // Le numéro de facture doit être unique par client, pas globalement
+  @Column({ length: 50 })
   numero_facture: string;
 
   @Column({ type: 'enum', enum: ['avoir','facture'] })

@@ -6,6 +6,14 @@ RUN npm run build
 
 FROM node:24-alpine AS api
 WORKDIR /app
+
+# Dépendances runtime pour PDF/A: polices (DejaVu/Liberation) + profils ICC (Ghostscript)
+RUN apk add --no-cache \
+	fontconfig \
+	ttf-dejavu \
+	ttf-liberation \
+	ghostscript
+
 COPY --from=api-builder /app/dist ./dist
 COPY package* ./
 RUN npm install --omit=dev

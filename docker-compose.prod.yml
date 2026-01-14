@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  # Service Factur-X Python
+  facturx-service:
+    build:
+      context: ./facturx-service
+      dockerfile: Dockerfile
+    container_name: facturx-service
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    networks:
+      - api-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    environment:
+      - PYTHONUNBUFFERED=1
+
+  # Backend NestJS
+  backend:
+    build:
+      context: .
+      dockerfile: config/docker/Dockerfile.prod
+    container_name: myinvoice-backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    networks:
+      - api-network
+    depends_on:
+      facturx-service:
+        condition: service_healthy
+      dbms:
+        condition: service_healthy
+    environment:
+      - NODE_ENV=production
+      - DB_HOST=dbms
+      - DB_PORT=3306
+      - DB_USER=${DB_USER:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-change_me_in_production}
+      - DB_DATABASE=${DB_DATABASE:-my_invoice}
+      - JWT_SECRET=${JWT_SECRET:-change_me_in_production}
+      - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
+      - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
+      - PORT=3000
+      - PDF_STORAGE_DIR=/app/storage/pdfs
+      - FACTURX_SERVICE_URL=http://facturx-service:8000
+    volumes:
+      - ./storage:/app/storage
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/docs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Base de données MariaDB
+  dbms:
+    image: mariadb:10.11
+    container_name: myinvoice-db
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD:-change_me_in_production}
+      - MYSQL_DATABASE=${DB_DATABASE:-my_invoice}
+      - MYSQL_USER=${DB_USER:-root}
+      - MYSQL_PASSWORD=${DB_PASSWORD:-change_me_in_production}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./my_invoice.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - api-network
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  api-network:
+    driver: bridge
+
+volumes:
+  db_data:

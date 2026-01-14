@@ -1,39 +1,22 @@
 node_modules
-.raw-data
-.devcontainer
-
-# Documentation and non-prod assets
-*.md
-coverage/
-lcov.info
-lcov-report/
-README.md
-
-# Tests and test configs
-test/
-**/*.spec.ts
-jest-e2e.json
-jest-integration.json
-
-# Dev-only scripts and configs
-init-test-db.sh
-update-test-user-admin.js
-insert-test-user.js
-docker-compose.dev.yml
-eslint.config.mjs
-.prettierrc
-.gitlab-ci.yml
-.git/
-
-# Local environment variants (avoid baking secrets)
+npm-debug.log
+dist
+.git
+.gitignore
+.env
 .env.local
-.env.development
-.env.test
 .env.*.local
-
-# Misc runtime-only or debug files
-my_invoice.sql
-test-connection.js
-build/
-config/docker/
-storage/pdfs/
+*.md
+.vscode
+.idea
+coverage
+.nyc_output
+*.log
+.DS_Store
+storage
+.raw-data
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python

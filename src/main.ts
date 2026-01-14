@@ -8,6 +8,10 @@ import { LogoutDto } from './dto/logout.dto';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { CreateFactureDto } from './dto/create-facture.dto';
 import { requestLogMiddleware } from './utils/requestLog.middleware';
+import * as dotenv from 'dotenv';
+
+// Charger les variables d'environnement depuis le fichier .env
+dotenv.config();
 
 async function bootstrap() {
   // Création de l'application Nest

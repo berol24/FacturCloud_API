@@ -519,16 +519,23 @@ export class FactureService {
    * Générer un numéro de facture conforme aux exigences légales françaises
    * Format: FAC-AAAA-NNNNN (ex: FAC-2026-00001)
    */
-  private async generateInvoiceNumber(clientId: number, type: 'facture' | 'avoir'): Promise<string> {
+  private async generateInvoiceNumber(clientId: number, type: 'facture' | 'avoir', excludeFactureId?: number): Promise<string> {
     const year = new Date().getFullYear();
     const prefix = type === 'avoir' ? 'AVOIR' : 'FAC';
     
-    // Récupérer le dernier numéro de facture pour ce client et cette année
-    const lastInvoice = await this.factureRepo
+    // Récupérer le dernier numéro de facture pour ce client et cette année (tous états confondus)
+    const queryBuilder = this.factureRepo
       .createQueryBuilder('facture')
       .where('facture.clientId = :clientId', { clientId })
       .andWhere('facture.numero_facture LIKE :pattern', { pattern: `${prefix}-${year}-%` })
-      .andWhere('facture.etat = :etat', { etat: 'publie' })
+      .andWhere('facture.numero_facture NOT LIKE :tempPattern', { tempPattern: 'TEMP-%' });
+    
+    // Exclure la facture actuelle si elle existe déjà
+    if (excludeFactureId) {
+      queryBuilder.andWhere('facture.id != :excludeId', { excludeId: excludeFactureId });
+    }
+    
+    const lastInvoice = await queryBuilder
       .orderBy('facture.numero_facture', 'DESC')
       .getOne();
 
@@ -541,58 +548,125 @@ export class FactureService {
       }
     }
 
-    // Formater avec des zéros devant (5 chiffres)
-    const formattedNumber = String(nextNumber).padStart(5, '0');
-    const invoiceNumber = `${prefix}-${year}-${formattedNumber}`;
+    // Générer le numéro et vérifier l'unicité
+    let attempts = 0;
+    const maxAttempts = 100; // Limite de sécurité
     
-    console.log(`[FACTURE SERVICE] 📋 Numéro de facture généré: ${invoiceNumber}`);
-    return invoiceNumber;
+    while (attempts < maxAttempts) {
+      // Formater avec des zéros devant (5 chiffres)
+      const formattedNumber = String(nextNumber).padStart(5, '0');
+      const invoiceNumber = `${prefix}-${year}-${formattedNumber}`;
+      
+      // Vérifier si ce numéro existe déjà
+      const existing = await this.factureRepo.findOne({
+        where: { numero_facture: invoiceNumber },
+      });
+      
+      if (!existing) {
+        console.log(`[FACTURE SERVICE] 📋 Numéro de facture généré: ${invoiceNumber}`);
+        return invoiceNumber;
+      }
+      
+      // Le numéro existe, essayer le suivant
+      console.log(`[FACTURE SERVICE] ⚠️ Numéro ${invoiceNumber} existe déjà, essai suivant...`);
+      nextNumber++;
+      attempts++;
+    }
+    
+    // Si on arrive ici, on a épuisé toutes les tentatives
+    throw new Error(`Impossible de générer un numéro de facture unique après ${maxAttempts} tentatives`);
   }
 
   /**
    * Publier une facture (passer de finalisé à publié)
    */
   async publish(id: number, userId?: number) {
-    const facture = await this.factureRepo.findOne({
-      where: { id },
-      relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
-    });
+    try {
+      const facture = await this.factureRepo.findOne({
+        where: { id },
+        relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
+      });
 
-    if (!facture) {
-      throw new BadRequestException(`Facture with ID ${id} not found`);
+      if (!facture) {
+        throw new BadRequestException(`Facture with ID ${id} not found`);
+      }
+
+      // Vérifier que la facture a un client (requis pour la publication)
+      if (!facture.client) {
+        throw new BadRequestException(`Facture cannot be published: client is missing`);
+      }
+
+      // Vérifier que la facture est finalisée ou en brouillon (on peut publier directement)
+      if (facture.etat !== 'finalise' && facture.etat !== 'brouillon') {
+        throw new BadRequestException(`Facture cannot be published. Current state: ${facture.etat}`);
+      }
+
+      // ✅ Générer le numéro de facture légal si c'est un numéro temporaire ou absent
+      if (!facture.numero_facture || facture.numero_facture.startsWith('TEMP-')) {
+        facture.numero_facture = await this.generateInvoiceNumber(
+          facture.client.id,
+          facture.type as 'facture' | 'avoir',
+          facture.id // Exclure la facture actuelle de la recherche
+        );
+        console.log(`[FACTURE SERVICE] 📋 Numéro de facture attribué: ${facture.numero_facture}`);
+      }
+
+      // Mettre à jour l'état et la date de publication
+      facture.etat = 'publie' as any;
+      facture.publish_date = new Date();
+      
+      // Essayer de sauvegarder avec gestion des doublons
+      let saved = false;
+      let retryCount = 0;
+      const maxRetries = 3;
+      
+      while (!saved && retryCount < maxRetries) {
+        try {
+          await this.factureRepo.save(facture);
+          saved = true;
+        } catch (error: any) {
+          // Si c'est une erreur de doublon, régénérer le numéro
+          if (error.code === 'ER_DUP_ENTRY' && error.errno === 1062 && retryCount < maxRetries - 1) {
+            console.log(`[FACTURE SERVICE] ⚠️ Numéro ${facture.numero_facture} en doublon, régénération...`);
+            facture.numero_facture = await this.generateInvoiceNumber(
+              facture.client.id,
+              facture.type as 'facture' | 'avoir',
+              facture.id
+            );
+            retryCount++;
+          } else {
+            // Autre erreur ou trop de tentatives
+            throw error;
+          }
+        }
+      }
+
+      // 📝 Enregistrer l'événement dans EventLog
+      try {
+        await this.logEvent(facture.client, userId, 'Facture', facture.id, 'publish', `Facture ${facture.numero_facture} publiée`);
+      } catch (logError) {
+        console.error(`[FACTURE SERVICE] ⚠️ Erreur lors de l'enregistrement de l'événement:`, logError);
+        // Ne pas bloquer la publication si l'événement ne peut pas être enregistré
+      }
+
+      // 📋 Créer les métadonnées Factur-X
+      try {
+        await this.createFacturXMeta(facture);
+      } catch (metaError) {
+        console.error(`[FACTURE SERVICE] ⚠️ Erreur lors de la création des métadonnées Factur-X:`, metaError);
+        // Ne pas bloquer la publication si les métadonnées ne peuvent pas être créées
+      }
+
+      console.log(`[FACTURE SERVICE] ✅ Facture ${id} publiée avec numéro ${facture.numero_facture}`);
+
+      return this.factureRepo.findOne({
+        where: { id },
+        relations: ['client', 'compte', 'factureArticles'],
+      });
+    } catch (error) {
+      console.error(`[FACTURE SERVICE] ❌ Erreur lors de la publication de la facture ${id}:`, error);
+      throw error;
     }
-
-    // Vérifier que la facture est finalisée ou en brouillon (on peut publier directement)
-    if (facture.etat !== 'finalise' && facture.etat !== 'brouillon') {
-      throw new BadRequestException(`Facture cannot be published. Current state: ${facture.etat}`);
-    }
-
-    // ✅ Générer le numéro de facture légal si c'est un numéro temporaire ou absent
-    if (!facture.numero_facture || facture.numero_facture.startsWith('TEMP-')) {
-      facture.numero_facture = await this.generateInvoiceNumber(
-        facture.client.id,
-        facture.type as 'facture' | 'avoir'
-      );
-      console.log(`[FACTURE SERVICE] 📋 Numéro de facture attribué: ${facture.numero_facture}`);
-    }
-
-    // Mettre à jour l'état et la date de publication
-    facture.etat = 'publie' as any;
-    facture.publish_date = new Date();
-    await this.factureRepo.save(facture);
-
-    // 📝 Enregistrer l'événement dans EventLog
-    await this.logEvent(facture.client, userId, 'Facture', facture.id, 'publish', `Facture ${facture.numero_facture} publiée`);
-
-    // 📋 Créer les métadonnées Factur-X
-    await this.createFacturXMeta(facture);
-
-    console.log(`[FACTURE SERVICE] ✅ Facture ${id} publiée avec numéro ${facture.numero_facture}`);
-
-    return this.factureRepo.findOne({
-      where: { id },
-      relations: ['client', 'compte', 'factureArticles'],
-    });
   }
 
   /**
@@ -692,22 +766,27 @@ export class FactureService {
    * Créer les métadonnées Factur-X lors de la publication
    */
   async createFacturXMeta(facture: Facture): Promise<FacturXMeta> {
+    // Vérifier que la facture a un client (requis)
+    if (!facture.client) {
+      throw new BadRequestException(`Cannot create Factur-X metadata: facture client is missing`);
+    }
+
     const meta = this.facturXMetaRepo.create({
       facture: facture,
       profil: 'BASIC' as any,
       json: JSON.stringify({
-        invoiceNumber: facture.numero_facture,
+        invoiceNumber: facture.numero_facture || `F-${facture.id}`,
         issueDate: facture.date_emission,
-        totalHT: facture.total_ht,
-        totalTVA: facture.total_tva,
-        totalTTC: facture.total_ttc,
-        seller: facture.client ? {
-          name: facture.client.raison_sociale || facture.client.nom,
-          siret: facture.client.siret,
-        } : null,
+        totalHT: facture.total_ht || 0,
+        totalTVA: facture.total_tva || 0,
+        totalTTC: facture.total_ttc || 0,
+        seller: {
+          name: facture.client.raison_sociale || facture.client.nom || 'Non spécifié',
+          siret: facture.client.siret || null,
+        },
         buyer: facture.compte ? {
-          name: facture.compte.destinataire_facture || facture.compte.raison_sociale,
-          siret: facture.compte.siret,
+          name: facture.compte.destinataire_facture || facture.compte.raison_sociale || 'Non spécifié',
+          siret: facture.compte.siret || null,
         } : null,
         generatedAt: new Date().toISOString(),
       }),

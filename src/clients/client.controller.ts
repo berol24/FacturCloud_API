@@ -465,4 +465,36 @@ export class ClientController {
       throw error;
     }
   }
+
+  /**
+   * 🆕 Supprimer une entreprise affiliée (admin uniquement)
+   */
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ 
+    summary: 'Supprimer une entreprise affiliée (Admin uniquement)',
+    description: 'Permet à un administrateur de supprimer son affiliation à une entreprise. Si c\'est le dernier utilisateur, l\'entreprise est supprimée complètement.'
+  })
+  @ApiParam({ name: 'id', description: 'ID de l\'entreprise à supprimer', type: Number })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Entreprise supprimée ou affiliation retirée avec succès'
+  })
+  @ApiResponse({ status: 403, description: 'Accès interdit - Admin uniquement' })
+  @ApiResponse({ status: 404, description: 'Entreprise non trouvée' })
+  async deleteClient(@Request() req, @Param('id') id: string) {
+    const userId = req.user?.userId || req.user?.id || req.user?.sub;
+    
+    if (!userId) {
+      throw new UnauthorizedException('Utilisateur non authentifié. Veuillez vous connecter.');
+    }
+
+    try {
+      return await this.clientService.removeClientAffiliation(userId, +id);
+    } catch (error) {
+      console.error('❌ Erreur lors de la suppression de l\'entreprise:', error);
+      throw error;
+    }
+  }
 }

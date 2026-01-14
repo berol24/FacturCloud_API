@@ -46,6 +46,13 @@ export class Client {
   @Column({ type: 'text', nullable: true })
   commentaire: string | null;
 
+  // Informations bancaires
+  @Column({ type: 'varchar', length: 34, nullable: true })
+  iban: string | null;
+
+  @Column({ type: 'varchar', length: 11, nullable: true })
+  bic: string | null;
+
   @CreateDateColumn()
   created_at: Date;
 

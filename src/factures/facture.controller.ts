@@ -676,14 +676,28 @@ export class FactureController {
 
         // Ligne de séparation légère avec plus d'espacement
         currentY += lineHeight + 5;
-        if (currentY < pageHeight - 200) {
+        
+        // Vérifier si on doit passer à une nouvelle page AVANT de dessiner la ligne
+        // On garde au moins 250px pour les totaux et le pied de page
+        if (currentY > pageHeight - 250) {
+          // Dessiner la ligne de séparation avant de changer de page
           doc.moveTo(margin, currentY - 15).lineTo(pageWidth - margin, currentY - 15).strokeColor('#E0E0E0').lineWidth(0.5).stroke();
-        }
-
-        // Nouvelle page si nécessaire - Seulement si vraiment nécessaire
-        if (currentY > pageHeight - 300) {
+          // Nouvelle page
           doc.addPage();
-          currentY = margin;
+          // Réafficher l'en-tête du tableau sur la nouvelle page
+          currentY = margin + 20;
+          doc.font('Helvetica-Bold').fontSize(9).fillColor(accentBlue);
+          doc.text('Libellé', colLibelle, currentY);
+          doc.text('Unité', colUnite, currentY);
+          doc.text('Quantité', colQte, currentY);
+          doc.text('Prix u. HT', colPrixHT, currentY, { width: 80, align: 'right' });
+          doc.text('TVA', colTVA, currentY);
+          doc.text('Total HT', colTotalHT, currentY, { width: 80, align: 'right' });
+          doc.moveTo(margin, currentY + 18).lineTo(pageWidth - margin, currentY + 18).strokeColor(black).lineWidth(1.5).stroke();
+          currentY += 30;
+        } else if (currentY < pageHeight - 250) {
+          // Dessiner la ligne de séparation seulement si on reste sur la même page
+          doc.moveTo(margin, currentY - 15).lineTo(pageWidth - margin, currentY - 15).strokeColor('#E0E0E0').lineWidth(0.5).stroke();
         }
       }
     }
@@ -797,37 +811,61 @@ export class FactureController {
     }
 
     // ===== PIED DE PAGE =====
-    const footerY = pageHeight - 60;
-    doc.moveTo(margin, footerY - 15).lineTo(pageWidth - margin, footerY - 15).strokeColor('#e0e0e0').lineWidth(0.5).stroke();
+    // Fonction pour dessiner le pied de page sur chaque page
+    const drawFooter = () => {
+      const footerY = pageHeight - 50;
+      
+      // Ligne de séparation
+      doc.moveTo(margin, footerY - 5).lineTo(pageWidth - margin, footerY - 5).strokeColor('#e0e0e0').lineWidth(0.5).stroke();
 
-    // Infos émetteur en bas
-    doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
-    doc.text(emetteurNom.toUpperCase(), margin, footerY);
-    doc.font('Helvetica').fontSize(7).fillColor(lightGray);
-    
-    const emetteurInfo: string[] = [];
-    if (emetteur?.siret) emetteurInfo.push(`SIRET : ${emetteur.siret}`);
-    if (emetteur?.email) emetteurInfo.push(emetteur.email);
-    doc.text(emetteurInfo.join(' | '), margin, footerY + 10);
+      // Infos émetteur (gauche)
+      doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
+      doc.text(emetteurNom.toUpperCase(), margin, footerY);
+      doc.font('Helvetica').fontSize(7).fillColor(lightGray);
+      
+      const emetteurInfo: string[] = [];
+      if (emetteur?.siret) emetteurInfo.push(`SIRET : ${emetteur.siret}`);
+      if (emetteur?.email) emetteurInfo.push(emetteur.email);
+      if (emetteurInfo.length > 0) {
+        doc.text(emetteurInfo.join(' | '), margin, footerY + 10);
+      }
 
-    // Mode de paiement et IBAN (milieu)
-    doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
-    doc.text('Mode de paiement', pageWidth / 2 - 50, footerY);
-    doc.font('Helvetica').fontSize(7).fillColor(lightGray);
-    // ✅ CORRECTION: Afficher le moyen de paiement seulement s'il est valide, sinon "Non spécifié"
-    const moyenPaiementText = facture.moyen_paiement && 
-      !['cheque', 'virement', 'carte', 'autre'].includes(facture.moyen_paiement.toLowerCase())
-      ? facture.moyen_paiement 
-      : (facture.moyen_paiement ? this.formatMoyenPaiement(facture.moyen_paiement) : 'Non spécifié');
-    doc.text(moyenPaiementText, pageWidth / 2 - 50, footerY + 10);
+      // Informations bancaires (milieu gauche) - IBAN et BIC
+      const bankInfoX = pageWidth / 2 - 120;
+      if (emetteur?.iban || emetteur?.bic) {
+        doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
+        doc.text('Coordonnées bancaires', bankInfoX, footerY);
+        doc.font('Helvetica').fontSize(7).fillColor(lightGray);
+        const bankInfo: string[] = [];
+        if (emetteur?.iban) bankInfo.push(`IBAN : ${emetteur.iban}`);
+        if (emetteur?.bic) bankInfo.push(`BIC : ${emetteur.bic}`);
+        if (bankInfo.length > 0) {
+          doc.text(bankInfo.join(' | '), bankInfoX, footerY + 10, { width: 220 });
+        }
+      }
 
-    // Numéro de page et version (droite)
-    doc.font('Helvetica').fontSize(7).fillColor(lightGray);
-    doc.text(`Facture ${facture.numero_facture || facture.id} • V1`, pageWidth - margin - 80, footerY + 10, { align: 'right', width: 80 });
+      // Mode de paiement (milieu droite)
+      const paymentX = pageWidth / 2 + 30;
+      doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
+      doc.text('Mode de paiement', paymentX, footerY);
+      doc.font('Helvetica').fontSize(7).fillColor(lightGray);
+      const moyenPaiementText = facture.moyen_paiement && 
+        !['cheque', 'virement', 'carte', 'autre'].includes(facture.moyen_paiement.toLowerCase())
+        ? facture.moyen_paiement 
+        : (facture.moyen_paiement ? this.formatMoyenPaiement(facture.moyen_paiement) : 'Non spécifié');
+      doc.text(moyenPaiementText, paymentX, footerY + 10, { width: 150 });
 
-    // ===== BADGE FACTUR-X =====
-    doc.font('Helvetica').fontSize(6).fillColor(accentBlue);
-    doc.text('Format Factur-X (PDF + XML intégré)', pageWidth - margin - 120, footerY - 25, { align: 'right', width: 120 });
+      // Numéro de facture (droite)
+      doc.font('Helvetica').fontSize(7).fillColor(lightGray);
+      doc.text(`Facture ${facture.numero_facture || facture.id}`, pageWidth - margin - 100, footerY + 10, { align: 'right', width: 100 });
+
+      // Badge Factur-X (en haut du pied de page)
+      doc.font('Helvetica').fontSize(6).fillColor(accentBlue);
+      doc.text('Format Factur-X (PDF + XML intégré)', pageWidth - margin - 120, footerY - 20, { align: 'right', width: 120 });
+    };
+
+    // Dessiner le pied de page sur la page actuelle
+    drawFooter();
 
     // Finaliser le document PDFKit
     doc.end();

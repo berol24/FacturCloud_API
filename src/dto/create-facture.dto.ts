@@ -71,6 +71,8 @@ export class CreateFactureDto {
     ville?: string;
     pays?: string;
     email?: string;
+    iban?: string;
+    bic?: string;
   };
 
   @IsObject()

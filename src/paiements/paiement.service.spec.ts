@@ -19,6 +19,7 @@ describe('PaiementService', () => {
 
     mockFactureRepository = {
       findOne: jest.fn(),
+      save: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -52,7 +53,12 @@ describe('PaiementService', () => {
         reference: 'VIR-2025-001',
       };
 
-      const mockFacture = { id: 1, numero_facture: 'F-2025-001' };
+      const mockFacture = { 
+        id: 1, 
+        numero_facture: 'F-2025-001',
+        total_ttc: '1000.00',
+        paiements: []
+      };
       const mockPaiement = {
         id: 1,
         facture: mockFacture,
@@ -61,6 +67,7 @@ describe('PaiementService', () => {
       };
 
       mockFactureRepository.findOne.mockResolvedValue(mockFacture);
+      mockPaiementRepository.find.mockResolvedValue([]); // Pour calculateTotalPaid
       mockPaiementRepository.create.mockReturnValue(mockPaiement);
       mockPaiementRepository.save.mockResolvedValue(mockPaiement);
 
@@ -68,6 +75,7 @@ describe('PaiementService', () => {
 
       expect(mockFactureRepository.findOne).toHaveBeenCalledWith({
         where: { id: 1 },
+        relations: ['paiements']
       });
       expect(mockPaiementRepository.create).toHaveBeenCalled();
       expect(mockPaiementRepository.save).toHaveBeenCalled();
@@ -90,6 +98,7 @@ describe('PaiementService', () => {
       );
       expect(mockFactureRepository.findOne).toHaveBeenCalledWith({
         where: { id: 999 },
+        relations: ['paiements']
       });
     });
 
@@ -102,8 +111,15 @@ describe('PaiementService', () => {
         reference: 'CARD-2025-001',
       };
 
-      const mockFacture = { id: 1, numero_facture: 'F-2025-001' };
+      const mockFacture = { 
+        id: 1, 
+        numero_facture: 'F-2025-001',
+        total_ttc: '1000.00',
+        paiements: []
+      };
       mockFactureRepository.findOne.mockResolvedValue(mockFacture);
+      mockPaiementRepository.find.mockResolvedValue([]); // Pour calculateTotalPaid
+      mockFactureRepository.save.mockResolvedValue(mockFacture); // Pour updateFacturePaymentStatus
 
       let createdData: any;
       mockPaiementRepository.create.mockImplementation((data) => {
@@ -130,9 +146,24 @@ describe('PaiementService', () => {
           reference: `REF-${method}`,
         };
 
-        const mockFacture = { id: 1, numero_facture: 'F-2025-001' };
+        const mockFacture = { 
+          id: 1, 
+          numero_facture: 'F-2025-001',
+          total_ttc: '1000.00',
+          paiements: []
+        };
+        const mockPaiement = {
+          id: 1,
+          facture: mockFacture,
+          montant: '100.00',
+          moyen: method,
+        };
+
         mockFactureRepository.findOne.mockResolvedValue(mockFacture);
-        mockPaiementRepository.save.mockResolvedValue({ moyen: method });
+        mockPaiementRepository.find.mockResolvedValue([]); // Pour calculateTotalPaid
+        mockPaiementRepository.create.mockReturnValue(mockPaiement);
+        mockPaiementRepository.save.mockResolvedValue(mockPaiement);
+        mockFactureRepository.save.mockResolvedValue(mockFacture); // Pour updateFacturePaymentStatus
 
         const result = await service.create(createDto as any);
         expect(result.moyen).toBe(method);
@@ -161,6 +192,7 @@ describe('PaiementService', () => {
 
       expect(mockPaiementRepository.find).toHaveBeenCalledWith({
         relations: ['facture'],
+        order: { date: 'DESC' }
       });
       expect(result).toEqual(mockPaiements);
       expect(result).toHaveLength(2);
@@ -197,6 +229,7 @@ describe('PaiementService', () => {
       expect(mockPaiementRepository.find).toHaveBeenCalledWith({
         where: { facture: { id: 1 } },
         relations: ['facture'],
+        order: { date: 'DESC' }
       });
       expect(result).toHaveLength(2);
       expect(result.every((p) => p.facture.id === 1)).toBe(true);

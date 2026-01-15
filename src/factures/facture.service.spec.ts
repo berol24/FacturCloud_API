@@ -327,6 +327,12 @@ describe('FactureService', () => {
 
       expect(mockFactureRepository.find).toHaveBeenCalledWith({
         relations: ['client', 'compte', 'factureArticles', 'factureArticles.article'],
+        order: {
+          publish_date: 'DESC',
+          date_emission: 'DESC',
+          created_at: 'DESC',
+          id: 'DESC',
+        },
       });
       expect(result).toEqual(mockFactures);
       expect(result).toHaveLength(2);

@@ -90,7 +90,13 @@ export class PaiementService {
     }
 
     const totalTTC = parseFloat(facture.total_ttc);
-    const totalPaid = await this.calculateTotalPaid(createDto.factureId);
+    // Utiliser facture.paiements si disponible et valide, sinon calculer
+    let totalPaid = 0;
+    if (facture.paiements && Array.isArray(facture.paiements) && facture.paiements.length > 0) {
+      totalPaid = facture.paiements.reduce((sum, p) => sum + parseFloat(p.montant), 0);
+    } else {
+      totalPaid = await this.calculateTotalPaid(createDto.factureId);
+    }
     const montantRestant = totalTTC - totalPaid;
 
     // Vérifier que le montant du paiement ne dépasse pas le montant restant

@@ -32,14 +32,14 @@ describe('Paiement Service - Integration Tests', () => {
       editeur_facture: true,
     });
 
-    // Create a facture for testing
+    // Create a facture for testing with valid total_ttc
     const facture = await factureService.create({
       numero_facture: `FAC-PAY-TEST-${Date.now()}`,
       type: 'facture' as const,
       date_emission: new Date(),
-      total_ht: '0.00',
-      total_tva: '0.00',
-      total_ttc: '0.00',
+      total_ht: '1000.00',
+      total_tva: '200.00',
+      total_ttc: '1200.00',
       devise: 'EUR',
       clientId: testClient.id,
       compteId: null,

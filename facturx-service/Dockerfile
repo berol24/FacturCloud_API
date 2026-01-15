@@ -24,6 +24,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 # Copier le code de l'application
 COPY main.py ./
+COPY generate_facturx.py ./
 
 # Créer un utilisateur non-root pour la sécurité
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app

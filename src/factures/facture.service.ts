@@ -51,8 +51,8 @@ export class FactureService {
       throw new BadRequestException(`Client with ID ${createDto.clientId} not found`);
     }
 
-    // ✅ Mettre à jour les informations client si fournies
-    // ⚠️ Ne pas mettre à jour si les données viennent d'un autre client (évite les erreurs de duplication)
+    //  Mettre à jour les informations client si fournies
+    //  Ne pas mettre à jour si les données viennent d'un autre client (évite les erreurs de duplication)
     if (createDto.client) {
       // Vérifier si l'email appartient à un autre client
       let shouldUpdateClient = true;
@@ -62,7 +62,7 @@ export class FactureService {
         });
         if (existingClientWithEmail && existingClientWithEmail.id !== client.id) {
           // L'email appartient à un autre client, ne pas mettre à jour
-          console.log(`[FACTURE SERVICE] ⚠️ Email ${createDto.client.email} appartient à un autre client, mise à jour ignorée`);
+          console.log(`[FACTURE SERVICE]  Email ${createDto.client.email} appartient à un autre client, mise à jour ignorée`);
           shouldUpdateClient = false;
         }
       }
@@ -74,7 +74,7 @@ export class FactureService {
         });
         if (existingClientWithSiret && existingClientWithSiret.id !== client.id) {
           // Le SIRET appartient à un autre client, ne pas mettre à jour
-          console.log(`[FACTURE SERVICE] ⚠️ SIRET ${createDto.client.siret} appartient à un autre client, mise à jour ignorée`);
+          console.log(`[FACTURE SERVICE]  SIRET ${createDto.client.siret} appartient à un autre client, mise à jour ignorée`);
           shouldUpdateClient = false;
         }
       }
@@ -95,7 +95,7 @@ export class FactureService {
       }
     }
 
-    // ✅ Créer la facture avec les relations mappées
+    // Créer la facture avec les relations mappées
     // Les validations sont déjà faites par le ValidationPipe et le DTO
     const facture = this.factureRepo.create({
       numero_facture: createDto.numero_facture || `TEMP-${Date.now()}`, // Numéro temporaire, sera remplacé à la publication
@@ -105,13 +105,13 @@ export class FactureService {
       total_tva: String(createDto.total_tva ?? 0),
       total_ttc: String(createDto.total_ttc ?? 0),
       devise: createDto.devise,
-      client: client, // ✅ Assigner l'objet Client
-      etat: 'brouillon', // ✅ État par défaut
-      paid_status: 'non_paye', // ✅ Statut de paiement par défaut
+      client: client, //  Assigner l'objet Client
+      etat: 'brouillon', //  État par défaut
+      paid_status: 'non_paye', //  Statut de paiement par défaut
       moyen_paiement: createDto.moyen_paiement || undefined,
     });
 
-    // ✅ Gérer le compte (destinataire)
+    //  Gérer le compte (destinataire)
     let compte: Compte | null = null;
     if (createDto.compteId) {
       // Si compteId est fourni, charger le compte existant
@@ -155,7 +155,7 @@ export class FactureService {
 
     const savedFacture = await this.factureRepo.save(facture);
 
-    // ✅ Gérer les articles si fournis
+    //  Gérer les articles si fournis
     if (createDto.articles && Array.isArray(createDto.articles) && createDto.articles.length > 0) {
       for (const articleDto of createDto.articles) {
         // Récupérer l'article si articleId est fourni, sinon créer un nouvel article
@@ -165,7 +165,7 @@ export class FactureService {
           // Si articleId est fourni, récupérer l'article existant
           article = await this.articleRepo.findOne({ where: { id: articleDto.articleId } });
           if (article) {
-            // ✅ Mettre à jour l'article existant avec le nouveau prix et TVA
+            //  Mettre à jour l'article existant avec le nouveau prix et TVA
             article.prix_unitaire = articleDto.prix_unitaire || article.prix_unitaire;
             article.tva = articleDto.tva || article.tva;
             // Optionnel : mettre à jour le nom si la description change
@@ -196,7 +196,7 @@ export class FactureService {
           });
           
           article = await this.articleRepo.save(article);
-          console.log(`[FACTURE SERVICE] ✅ Nouvel article créé dans la table Article: ID=${article.id}, nom="${article.nom}"`);
+          console.log(`[FACTURE SERVICE]  Nouvel article créé dans la table Article: ID=${article.id}, nom="${article.nom}"`);
         }
         
         // Créer le FactureArticle et le lier à l'article (s'il existe)
@@ -212,7 +212,7 @@ export class FactureService {
           total_ligne_ttc: articleDto.total_ligne_ttc || '0',
         });
         await this.factureArticleRepo.save(factureArticle);
-        console.log(`[FACTURE SERVICE] ✅ FactureArticle créé avec articleId=${article?.id || 'NULL'}`);
+        console.log(`[FACTURE SERVICE]  FactureArticle créé avec articleId=${article?.id || 'NULL'}`);
       }
     }
 

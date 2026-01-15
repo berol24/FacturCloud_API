@@ -626,7 +626,28 @@ export class ClientService {
       throw new NotFoundException('Entreprise non trouvée ou accès non autorisé');
     }
 
-    return clientUser.client;
+    // Retourner le client sans les relations pour éviter les problèmes de sérialisation
+    const client = clientUser.client;
+    
+    // Créer un objet propre sans les relations circulaires
+    return {
+      id: client.id,
+      nom: client.nom,
+      email: client.email,
+      editeur_facture: client.editeur_facture,
+      siret: client.siret,
+      raison_sociale: client.raison_sociale,
+      adresse_ligne1: client.adresse_ligne1,
+      adresse_ligne2: client.adresse_ligne2,
+      code_postal: client.code_postal,
+      ville: client.ville,
+      pays: client.pays,
+      commentaire: client.commentaire,
+      iban: client.iban,
+      bic: client.bic,
+      created_at: client.created_at,
+      updated_at: client.updated_at,
+    } as Client;
   }
 
   /**

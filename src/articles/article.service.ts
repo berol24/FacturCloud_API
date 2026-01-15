@@ -27,7 +27,7 @@ export class ArticleService {
   ) {}
 
   async create(createDto: CreateArticleDto, userId?: number) {
-    // ✅ Vérifier et charger le client si fourni
+    //  Vérifier et charger le client si fourni
     let client: Client | null = null;
     if (createDto.clientId) {
       client = await this.clientRepo.findOne({ where: { id: createDto.clientId } });
@@ -36,7 +36,7 @@ export class ArticleService {
       }
     }
 
-    // ✅ Créer l'article avec les relations mappées
+    //  Créer l'article avec les relations mappées
     const article = this.articleRepo.create({
       nom: createDto.nom,
       code: createDto.code,
@@ -44,7 +44,7 @@ export class ArticleService {
       prix_unitaire: createDto.prix_unitaire.toString(),
       tva: createDto.tva.toString(),
       actif: createDto.actif,
-      client: client, // ✅ Mapper clientId vers client
+      client: client, //  Mapper clientId vers client
     } as Partial<Article>);
 
     const savedArticle: Article = await this.articleRepo.save(article);
@@ -66,7 +66,7 @@ export class ArticleService {
       });
     }
 
-    console.log('🔍 [GET /articles] Utilisateur décodé du token:', JSON.stringify({
+    console.log(' [GET /articles] Utilisateur décodé du token:', JSON.stringify({
       sub: user.sub,
       email: user.email,
       isSaasAdmin: user.isSaasAdmin,
@@ -76,7 +76,7 @@ export class ArticleService {
 
     // Si c'est un admin SaaS, retourner tous les articles
     if (user.isSaasAdmin) {
-      console.log('✅ Admin SaaS: retour de tous les articles');
+      console.log(' Admin SaaS: retour de tous les articles');
       return this.articleRepo.find({
         relations: ['client'],
       });
@@ -88,7 +88,7 @@ export class ArticleService {
     // Si c'est un user (non-admin), récupérer les IDs de ses clients
     if (user.clients && Array.isArray(user.clients) && user.clients.length > 0) {
       clientIds = user.clients.map((c: any) => c.clientId || c.id).filter((id: any) => id !== undefined);
-      console.log('✅ User avec clients - IDs extraits:', clientIds);
+      console.log(' User avec clients - IDs extraits:', clientIds);
     }
     
     // Si c'est un client direct (clientId dans le token)
@@ -96,13 +96,13 @@ export class ArticleService {
       const clientId = user.clientId || user.sub;
       if (clientId && typeof clientId === 'number') {
         clientIds = [clientId];
-        console.log('✅ Client direct avec ID:', clientId);
+        console.log('Client direct avec ID:', clientId);
       }
     }
 
     // Si pas de clients associés, retourner un tableau vide
     if (clientIds.length === 0) {
-      console.log('⚠️ Utilisateur sans clients associés, retour tableau vide');
+      console.log('Utilisateur sans clients associés, retour tableau vide');
       return [];
     }
 
@@ -122,7 +122,7 @@ export class ArticleService {
       });
     });
 
-    console.log(`✅ ${articleIds.size} article(s) trouvé(s) pour ${clientIds.length} client(s)`);
+    console.log(`${articleIds.size} article(s) trouvé(s) pour ${clientIds.length} client(s)`);
 
     // Si aucun article trouvé, retourner un tableau vide
     if (articleIds.size === 0) {
@@ -185,7 +185,7 @@ export class ArticleService {
 
     const savedArticle = await this.articleRepo.save(article);
 
-    // ✅ Mettre à jour les FactureArticle liés dans les factures non publiées
+    //  Mettre à jour les FactureArticle liés dans les factures non publiées
     const prixChanged = updateDto.prix_unitaire !== undefined && updateDto.prix_unitaire.toString() !== oldPrixUnitaire;
     const tvaChanged = updateDto.tva !== undefined && updateDto.tva.toString() !== oldTva;
     
@@ -201,7 +201,7 @@ export class ArticleService {
         fa => fa.facture && fa.facture.etat !== 'publie'
       );
 
-      console.log(`[ARTICLE SERVICE] ✅ ${factureArticlesNonPubliees.length} FactureArticle(s) trouvé(s) dans des factures non publiées`);
+      console.log(`[ARTICLE SERVICE]  ${factureArticlesNonPubliees.length} FactureArticle(s) trouvé(s) dans des factures non publiées`);
 
       // Mettre à jour chaque FactureArticle
       for (const factureArticle of factureArticlesNonPubliees) {
@@ -230,18 +230,18 @@ export class ArticleService {
         
         await this.factureArticleRepo.save(factureArticle);
         
-        // 📝 Créer un HistoriqueArticle pour cette modification
+        //  Créer un HistoriqueArticle pour cette modification
         const historiqueDescription = `FactureArticle mis à jour (Facture #${factureArticle.facture.numero_facture}): ` +
           `Prix ${oldPrixFacture}€ → ${factureArticle.prix_unitaire}€, ` +
           `TVA ${oldTvaFacture}% → ${factureArticle.tva}%`;
         
         await this.logHistorique(savedArticle, userId, historiqueDescription);
         
-        console.log(`[ARTICLE SERVICE] ✅ FactureArticle ID=${factureArticle.id} mis à jour pour la facture #${factureArticle.facture.numero_facture}`);
+        console.log(`[ARTICLE SERVICE]  FactureArticle ID=${factureArticle.id} mis à jour pour la facture #${factureArticle.facture.numero_facture}`);
       }
     }
 
-    // 📝 Enregistrer dans l'historique si des changements
+    //  Enregistrer dans l'historique si des changements
     if (changes.length > 0) {
       await this.logHistorique(savedArticle, userId, `Modifications: ${changes.join(', ')}`);
     }
@@ -270,7 +270,7 @@ export class ArticleService {
   async getAllHistorique(user?: any, limit: number = 50) {
     // Si pas d'utilisateur, retourner tout l'historique (mode test)
     if (!user) {
-      console.log('⚠️ MODE TEST: Aucun utilisateur trouvé, retour de tout l\'historique');
+      console.log('MODE TEST: Aucun utilisateur trouvé, retour de tout l\'historique');
       return this.historiqueRepo.find({
         relations: ['article', 'user'],
         order: { date: 'DESC' },
@@ -280,7 +280,7 @@ export class ArticleService {
 
     // Si c'est un admin SaaS, retourner tout l'historique
     if (user.isSaasAdmin) {
-      console.log('✅ Admin SaaS: retour de tout l\'historique');
+      console.log('Admin SaaS: retour de tout l\'historique');
       return this.historiqueRepo.find({
         relations: ['article', 'user'],
         order: { date: 'DESC' },
@@ -306,7 +306,7 @@ export class ArticleService {
 
     // Si pas de clients associés, retourner un tableau vide
     if (clientIds.length === 0) {
-      console.log('⚠️ Utilisateur sans clients associés, retour tableau vide pour l\'historique');
+      console.log('Utilisateur sans clients associés, retour tableau vide pour l\'historique');
       return [];
     }
 
@@ -344,7 +344,7 @@ export class ArticleService {
     try {
       // Vérifier que l'article existe et a un ID
       if (!article || !article.id) {
-        console.warn(`[HISTORIQUE ARTICLE] ⚠️ Impossible d'enregistrer l'historique: article invalide`);
+        console.warn(`[HISTORIQUE ARTICLE]  Impossible d'enregistrer l'historique: article invalide`);
         return;
       }
 
@@ -357,10 +357,10 @@ export class ArticleService {
 
       const saved = await this.historiqueRepo.save(historique);
       if (saved && saved.id) {
-        console.log(`[HISTORIQUE ARTICLE] ✅ ${description} - ID: ${saved.id}, UserId: ${userId || 'N/A'}`);
+        console.log(`[HISTORIQUE ARTICLE]  ${description} - ID: ${saved.id}, UserId: ${userId || 'N/A'}`);
       }
     } catch (error) {
-      console.error(`[HISTORIQUE ARTICLE] ❌ Erreur lors de l'enregistrement:`, error);
+      console.error(`[HISTORIQUE ARTICLE]  Erreur lors de l'enregistrement:`, error);
       // Ne pas bloquer l'opération principale si l'historique échoue
     }
   }

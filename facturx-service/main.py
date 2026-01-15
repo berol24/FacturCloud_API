@@ -67,6 +67,7 @@ async def generate_facturx(req: GenerateRequest) -> GenerateResponse:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as output_tmp:
                 output_tmp_path = output_tmp.name
 
+            # Générer le PDF Factur-X avec le XML intégré en pièce jointe
             ok = generate_facturx_from_file(
                 input_tmp_path,
                 xml_bytes,
@@ -75,8 +76,14 @@ async def generate_facturx(req: GenerateRequest) -> GenerateResponse:
             )
             logger.info(f"factur-x a retourné: {ok!r}")
 
+            # Vérifier que le fichier de sortie existe
+            if not os.path.exists(output_tmp_path):
+                raise RuntimeError(f"Le fichier de sortie n'a pas été créé: {output_tmp_path}")
+
             with open(output_tmp_path, "rb") as f:
                 facturx_pdf_bytes = f.read()
+            
+            logger.info(f"PDF Factur-X généré: {len(facturx_pdf_bytes)} bytes (XML intégré en pièce jointe)")
         finally:
             for path in (input_tmp_path, output_tmp_path):
                 if path and os.path.exists(path):
@@ -91,7 +98,8 @@ async def generate_facturx(req: GenerateRequest) -> GenerateResponse:
             )
         
         output_b64 = base64.b64encode(facturx_pdf_bytes).decode("ascii")
-        logger.info(f"PDF Factur-X généré avec succès: {len(facturx_pdf_bytes)} bytes")
+        logger.info(f"✅ PDF Factur-X généré avec succès: {len(facturx_pdf_bytes)} bytes")
+        logger.info(f"📎 Le XML Factur-X est maintenant intégré dans le PDF en pièce jointe")
         
         return GenerateResponse(pdfBase64=output_b64)
     except Exception as e:
@@ -101,7 +109,25 @@ async def generate_facturx(req: GenerateRequest) -> GenerateResponse:
 
 @app.get("/health")
 async def health():
+    """Endpoint de santé pour vérifier que le service est disponible."""
     return {
         "status": "ok",
+        "facturx_available": FACTURX_AVAILABLE,
+        "service": "Factur-X Integration Service",
+        "version": "1.0.0"
+    }
+
+
+@app.get("/")
+async def root():
+    """Endpoint racine avec informations sur le service."""
+    return {
+        "service": "Factur-X Integration Service",
+        "version": "1.0.0",
+        "description": "Service pour intégrer le XML Factur-X dans un PDF (PDF/A-3 avec XML en pièce jointe)",
+        "endpoints": {
+            "health": "GET /health - Vérifier que le service est disponible",
+            "generate": "POST /generate - Générer un PDF Factur-X"
+        },
         "facturx_available": FACTURX_AVAILABLE
     }

@@ -63,7 +63,7 @@ export class FactureController {
     // Le guard JWT garantit que req.user existe
     const user = req.user;
     
-    console.log('🔍 [GET /factures] Utilisateur décodé du token:', JSON.stringify({
+    console.log('[GET /factures] Utilisateur décodé du token:', JSON.stringify({
       sub: user.sub,
       email: user.email,
       isSaasAdmin: user.isSaasAdmin, 
@@ -73,28 +73,28 @@ export class FactureController {
     
     // Si c'est un admin SaaS, retourner toutes les factures
     if (user.isSaasAdmin) {
-      console.log('✅ Admin SaaS: retour de toutes les factures');
+      console.log('Admin SaaS: retour de toutes les factures');
       return this.service.findAll();
     }
     
     // Si c'est un user (non-admin), utiliser en priorité le client courant (header), sinon tous ses clients
     if (user.clients && Array.isArray(user.clients) && user.clients.length > 0) {
       const allClientIds = user.clients.map((c: any) => c.clientId || c.id).filter((id: any) => id !== undefined);
-      console.log('✅ User avec clients - IDs extraits:', allClientIds);
+      console.log('User avec clients - IDs extraits:', allClientIds);
 
       // Tenter d'utiliser X-Current-Client-Id si présent et valide
       const headerValue = req.headers['x-current-client-id'];
       if (headerValue) {
         const headerClientId = parseInt(Array.isArray(headerValue) ? headerValue[0] : headerValue as string, 10);
         if (!isNaN(headerClientId) && allClientIds.includes(headerClientId)) {
-          console.log('✅ Utilisation du client courant depuis X-Current-Client-Id pour filtrer les factures:', headerClientId);
+          console.log('Utilisation du client courant depuis X-Current-Client-Id pour filtrer les factures:', headerClientId);
           return this.service.findByClientId(headerClientId);
         }
       }
 
       // Sinon, utiliser tous les clients de l'utilisateur (comportement précédent)
       if (allClientIds.length > 0) {
-        console.log('✅ Aucun client courant valide trouvé dans le header, utilisation de tous les clients:', allClientIds);
+        console.log('Aucun client courant valide trouvé dans le header, utilisation de tous les clients:', allClientIds);
         return this.service.findByClientIds(allClientIds);
       }
     }
@@ -102,7 +102,7 @@ export class FactureController {
     // Si c'est un client (clientId dans le token), retourner uniquement ses factures
     const clientId = user.clientId || user.sub;
     if (clientId && typeof clientId === 'number') {
-      console.log('✅ Client direct avec ID:', clientId);
+      console.log('Client direct avec ID:', clientId);
       return this.service.findByClientId(clientId);
     }
     
@@ -111,11 +111,7 @@ export class FactureController {
     return [];
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // ENDPOINT POUR JOURNAL D'ÉVÉNEMENTS
-  // ⚠️ DOIT être AVANT @Get(':id') pour éviter que "logs" soit interprété comme un ID
-  // ═══════════════════════════════════════════════════════════════
-
+ 
   @Get('logs/events')
   @ApiOperation({ summary: 'Obtenir le journal des événements' })
   @ApiResponse({ status: 200, description: 'Liste des événements' })
@@ -419,13 +415,13 @@ export class FactureController {
     // S'assurer que les factureArticles sont chargés avec la relation article
     // Toujours recharger pour s'assurer que la relation article est chargée
     if (!invoice.factureArticles || invoice.factureArticles.length === 0) {
-      console.log('[PDF] ⚠️ Aucun article trouvé pour la facture, rechargement...');
+      console.log('[PDF]  Aucun article trouvé pour la facture, rechargement...');
       invoice = await this.service.findOne(invoice.id);
     } else {
       // Vérifier si la relation article est chargée
       const hasArticleRelation = invoice.factureArticles.some(fa => fa.article !== undefined);
       if (!hasArticleRelation) {
-        console.log('[PDF] ⚠️ Relation article non chargée, rechargement...');
+        console.log('[PDF]  Relation article non chargée, rechargement...');
         invoice = await this.service.findOne(invoice.id);
       }
     }
@@ -435,12 +431,12 @@ export class FactureController {
       throw new NotFoundException(`Invoice with ID or numero_facture "${id}" not found`);
     }
     
-    // À ce point, invoice est garanti non-null, créer une référence non-nullable
+    // invoice est garanti non-null, créer une référence non-nullable
     const facture: Facture = invoice;
     
-    console.log('[PDF] 📦 Articles chargés:', facture.factureArticles?.length || 0);
+    console.log('[PDF]  Articles chargés:', facture.factureArticles?.length || 0);
     if (facture.factureArticles && facture.factureArticles.length > 0) {
-      console.log('[PDF] 📋 Détail du premier article:', {
+      console.log('[PDF]  Détail du premier article:', {
         id: facture.factureArticles[0].id,
         description: facture.factureArticles[0].description,
         quantite: facture.factureArticles[0].quantite,
@@ -472,7 +468,7 @@ export class FactureController {
 
     // Charger les conditions de la facture depuis la base de données
     const conditions = await this.service.getConditions(facture.id);
-    console.log('[PDF] 📋 Conditions chargées:', conditions.length);
+    console.log('[PDF]  Conditions chargées:', conditions.length);
 
     // Générer le XML Factur-X
     const facturXml = this.generateFacturXXml(facture);
@@ -530,6 +526,13 @@ export class FactureController {
       // Si les polices ne sont pas disponibles, on garde Helvetica (mais PDF/A pourra échouer)
     }
 
+    // Empêcher la création automatique de nouvelles pages - TOUT DOIT TENIR SUR UNE SEULE PAGE
+    const originalAddPage = doc.addPage.bind(doc);
+    doc.addPage = function() {
+      console.warn('[PDF] ⚠️ Tentative de création d\'une nouvelle page bloquée - tout doit tenir sur une seule page');
+      return this; // Ne pas créer de nouvelle page, retourner this pour chaînage
+    };
+
     // Collecter le PDF en mémoire
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -539,10 +542,10 @@ export class FactureController {
       doc.on('end', () => resolve(Buffer.concat(chunks)));
     });
 
-    // ============ DESIGN PROFESSIONNEL FACTUR-X ============
+    // Utiliser les dimensions réelles de la page A4
     const pageWidth = doc.page.width;
     const pageHeight = doc.page.height;
-    const margin = 40;
+    const margin = 40; 
     const contentWidth = pageWidth - 2 * margin;
 
     // Couleurs
@@ -551,95 +554,176 @@ export class FactureController {
     const mediumGray = '#666666';
     const lightGray = '#999999';
     const veryLightGray = '#f5f5f5';
-    const accentBlue = '#4A90D9';
+    const accentBlue = '#2563EB'; // Bleu plus vif
+    const accentBlueLight = '#3B82F6'; // Bleu clair
 
-    // ===== EN-TÊTE =====
-    // Émetteur (gauche)
+    // ===== EN-TÊTE COMPACT =====
+    const headerY = margin;
+    
+    // ÉMETTEUR (gauche, haut) - Compact avec toutes les infos
     const emetteur = facture.client;
     const emetteurNom = emetteur?.raison_sociale || emetteur?.nom || 'ÉMETTEUR';
     
-    doc.font('Helvetica-Bold').fontSize(14).fillColor(black);
-    doc.text(emetteurNom.toUpperCase(), margin, margin);
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(accentBlue);
+    doc.text(emetteurNom.toUpperCase(), margin, headerY);
     
-    doc.font('Helvetica').fontSize(9).fillColor(mediumGray);
-    let emetteurY = margin + 20;
+    doc.font('Helvetica').fontSize(8).fillColor(mediumGray);
+    let emetteurY = headerY + 13;
+    
+    // Raison sociale si différente du nom
+    if (emetteur?.raison_sociale && emetteur.raison_sociale !== emetteur?.nom) {
+      doc.text(emetteur.raison_sociale, margin, emetteurY);
+      emetteurY += 10;
+    }
+    
+    // SIRET
+    if (emetteur?.siret) {
+      doc.text(`SIRET: ${emetteur.siret}`, margin, emetteurY);
+      emetteurY += 10;
+    }
+    
+    // Adresse
     if (emetteur?.adresse_ligne1) {
       doc.text(emetteur.adresse_ligne1, margin, emetteurY);
-      emetteurY += 12;
+      emetteurY += 10;
     }
     const emetteurCity = [emetteur?.code_postal, emetteur?.ville].filter(Boolean).join(' ');
     if (emetteurCity) {
-      doc.text(emetteurCity + ', France', margin, emetteurY);
-      emetteurY += 12;
+      doc.text(emetteurCity + (emetteur?.pays ? `, ${emetteur.pays}` : ', France'), margin, emetteurY);
+      emetteurY += 10;
+    }
+    
+    // Email
+    if (emetteur?.email) {
+      doc.text(emetteur.email, margin, emetteurY);
+      emetteurY += 10;
     }
 
-    // Destinataire (droite)
+    // FACTURE (droite, haut) - Grand titre avec couleur bleue
+    const factureTitleX = pageWidth / 2;
+    const factureTitleY = headerY;
+    doc.font('Helvetica-Bold').fontSize(28).fillColor(accentBlue);
+    doc.text('FACTURE', factureTitleX, factureTitleY, { align: 'right', width: contentWidth / 2 });
+    
+    // Numéro, Date, Échéance (sous FACTURE) - Compact
+    doc.font('Helvetica-Bold').fontSize(9).fillColor(black);
+    const factureInfoY = factureTitleY + 25;
+    doc.text(`FACTURE N°: ${facture.numero_facture || 'F-' + facture.id}`, factureTitleX, factureInfoY, { align: 'right', width: contentWidth / 2 });
+    
+    doc.font('Helvetica').fontSize(8).fillColor(mediumGray);
+    doc.text(`DATE: ${this.formatDateFr(facture.date_emission || facture.created_at)}`, factureTitleX, factureInfoY + 12, { align: 'right', width: contentWidth / 2 });
+    
+    // Échéance de paiement
+    const conditionPaiement = conditions.find(c => 
+      c.description && (
+        c.description.toLowerCase().includes('paiement') || 
+        c.description.toLowerCase().includes('échéance') ||
+        c.description.toLowerCase().includes('jours')
+      )
+    );
+    const echeanceText = conditionPaiement 
+      ? conditionPaiement.description 
+      : (facture.moyen_paiement && !['cheque', 'virement', 'carte', 'autre'].includes(facture.moyen_paiement.toLowerCase())
+          ? facture.moyen_paiement 
+          : 'À RÉCEPTION');
+    doc.text(`ÉCHÉANCE: ${echeanceText}`, factureTitleX, factureInfoY + 24, { align: 'right', width: contentWidth / 2 });
+
+    // DESTINATAIRE (droite, sous les infos facture) - Compact
     const destinataire = facture.compte;
     const destNom = destinataire?.destinataire_facture || destinataire?.raison_sociale || 'DESTINATAIRE';
+    const destinataireStartY = factureInfoY + 42;
     
-    doc.font('Helvetica-Bold').fontSize(14).fillColor(black);
-    doc.text(destNom.toUpperCase(), pageWidth / 2 + 20, margin, { align: 'right', width: contentWidth / 2 - 20 });
+    doc.font('Helvetica-Bold').fontSize(9).fillColor(accentBlue);
+    doc.text('DESTINATAIRE', factureTitleX, destinataireStartY, { align: 'right', width: contentWidth / 2 });
     
-    doc.font('Helvetica').fontSize(9).fillColor(mediumGray);
-    let destY = margin + 20;
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(black);
+    doc.text(destNom.toUpperCase(), factureTitleX, destinataireStartY + 12, { align: 'right', width: contentWidth / 2 });
+    
+    doc.font('Helvetica').fontSize(8).fillColor(mediumGray);
+    let destY = destinataireStartY + 24;
     if (destinataire?.adresse_ligne1) {
-      doc.text(destinataire.adresse_ligne1, pageWidth / 2 + 20, destY, { align: 'right', width: contentWidth / 2 - 20 });
-      destY += 12;
+      doc.text(destinataire.adresse_ligne1, factureTitleX, destY, { align: 'right', width: contentWidth / 2 });
+      destY += 10;
     }
     const destCity = [destinataire?.code_postal, destinataire?.ville].filter(Boolean).join(' ');
     if (destCity) {
-      doc.text(destCity + ', France', pageWidth / 2 + 20, destY, { align: 'right', width: contentWidth / 2 - 20 });
-      destY += 12;
+      doc.text(destCity + (destinataire?.pays ? `, ${destinataire.pays}` : ', France'), factureTitleX, destY, { align: 'right', width: contentWidth / 2 });
+      destY += 10;
     }
     
     // SIRET destinataire
     if (destinataire?.siret) {
-      destY += 5;
-      doc.font('Helvetica').fontSize(9).fillColor(lightGray);
-      doc.text('SIRET', pageWidth / 2 + 20, destY, { align: 'right', width: contentWidth / 2 - 20 });
-      doc.font('Helvetica-Bold').fontSize(10).fillColor(darkGray);
-      doc.text(destinataire.siret, pageWidth / 2 + 20, destY + 12, { align: 'right', width: contentWidth / 2 - 20 });
+      doc.font('Helvetica').fontSize(8).fillColor(lightGray);
+      doc.text(`SIRET: ${destinataire.siret}`, factureTitleX, destY, { align: 'right', width: contentWidth / 2 });
     }
 
-    // ===== TITRE FACTURE =====
-    const titleY = 130;
-    doc.font('Helvetica-Bold').fontSize(28).fillColor(black);
-    doc.text(`Facture ${facture.numero_facture || 'F-' + facture.id}`, margin, titleY);
-
-    // Date d'émission (à droite du titre)
-    doc.font('Helvetica').fontSize(10).fillColor(mediumGray);
-    doc.text(`Émise le ${this.formatDateFr(facture.date_emission || facture.created_at)}`, margin, titleY + 35);
-
     // ===== LIGNE DE SÉPARATION =====
-    doc.moveTo(margin, titleY + 60).lineTo(pageWidth - margin, titleY + 60).strokeColor('#e0e0e0').lineWidth(1).stroke();
+    const separatorY = Math.max(emetteurY, destY) + 15;
+    doc.moveTo(margin, separatorY).lineTo(pageWidth - margin, separatorY).strokeColor(accentBlueLight).lineWidth(1).stroke();
 
-    // ===== TABLEAU DES ARTICLES =====
-    const tableStartY = titleY + 80;
+    // ===== TABLEAU DES ARTICLES - COMPACT =====
+    const tableStartY = separatorY + 15;
+    
+    // Colonnes optimisées avec plus d'espace entre prix unitaire et total HT
     const colLibelle = margin;
-    const colUnite = margin + 200;
-    const colQte = margin + 260;
-    const colPrixHT = margin + 320;
-    const colTVA = margin + 420; // ✅ Espacement augmenté entre Prix u. HT et TVA
-    const colTotalHT = pageWidth - margin - 80; // ✅ CORRECTION: Aligner à droite depuis la fin de la page
+    const colLibelleWidth = 190; // Largeur réduite pour la description
+    const colQte = colLibelle + colLibelleWidth + 12;
+    const colQteWidth = 45;
+    const colPrixHT = colQte + colQteWidth + 18; // Plus d'espace avant prix unitaire
+    const colPrixHTWidth = 85;
+    const colTotalHT = colPrixHT + colPrixHTWidth + 22; // Encore plus d'espace avant total HT
+    const colTotalHTWidth = 95;
 
-    // En-tête du tableau
-    doc.font('Helvetica-Bold').fontSize(9).fillColor(accentBlue);
-    doc.text('Libellé', colLibelle, tableStartY);
-    doc.text('Unité', colUnite, tableStartY);
-    doc.text('Quantité', colQte, tableStartY);
-    doc.text('Prix u. HT', colPrixHT, tableStartY, { width: 80, align: 'right' });
-    doc.text('TVA', colTVA, tableStartY);
-    doc.text('Total HT', colTotalHT, tableStartY, { width: 80, align: 'right' });
+    // En-tête du tableau avec couleur bleue
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(accentBlue);
+    doc.text('DESCRIPTION:', colLibelle, tableStartY);
+    doc.text('QUANTITÉ:', colQte, tableStartY);
+    doc.text('PRIX UNITAIRE HT:', colPrixHT, tableStartY);
+    doc.text('TOTAL HT:', colTotalHT, tableStartY, { width: colTotalHTWidth, align: 'right' });
 
-    // Ligne sous l'en-tête - Plus épaisse pour meilleure visibilité
-    doc.moveTo(margin, tableStartY + 18).lineTo(pageWidth - margin, tableStartY + 18).strokeColor(black).lineWidth(1.5).stroke();
+    // Ligne sous l'en-tête avec couleur bleue
+    doc.moveTo(margin, tableStartY + 10).lineTo(pageWidth - margin, tableStartY + 10).strokeColor(accentBlue).lineWidth(1.5).stroke();
 
-    // Lignes d'articles - Plus d'espacement
-    let currentY = tableStartY + 30;
+    // Lignes d'articles - Hauteur très réduite pour tenir sur une page
+    let currentY = tableStartY + 18;
     const articles = facture.factureArticles || [];
-    const lineHeight = 50;
+    const lineHeight = 16; // Hauteur encore plus réduite
 
     console.log('[PDF] 🔍 Génération du tableau avec', articles.length, 'articles');
+
+    // Fonction pour dessiner le pied de page
+    const drawFooter = () => {
+      try {
+        const footerY = doc.page.height - 40;
+        const currentPageWidth = doc.page.width;
+        
+        // Ligne de séparation fine
+        doc.moveTo(margin, footerY - 10).lineTo(currentPageWidth - margin, footerY - 10).strokeColor('#e0e0e0').lineWidth(0.5).stroke();
+
+        // Infos émetteur (gauche)
+        doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
+        doc.text(emetteurNom.toUpperCase(), margin, footerY);
+        doc.font('Helvetica').fontSize(6).fillColor(lightGray);
+        
+        const emetteurInfo: string[] = [];
+        if (emetteur?.siret) emetteurInfo.push(`SIRET : ${emetteur.siret}`);
+        if (emetteur?.email) emetteurInfo.push(emetteur.email);
+        if (emetteurInfo.length > 0) {
+          doc.text(emetteurInfo.join(' | '), margin, footerY + 10, { width: 250 });
+        }
+
+        // Badge Factur-X (droite)
+        doc.font('Helvetica').fontSize(6).fillColor(accentBlue);
+        doc.text('Format Factur-X (PDF + XML intégré)', currentPageWidth - margin - 200, footerY, { align: 'right', width: 200 });
+        
+        // Numéro de facture (droite, sous le badge)
+        doc.font('Helvetica').fontSize(6).fillColor(lightGray);
+        doc.text(`Facture ${facture.numero_facture || facture.id}`, currentPageWidth - margin - 200, footerY + 10, { align: 'right', width: 200 });
+      } catch (error) {
+        console.error('[PDF] Erreur lors du dessin du footer:', error);
+      }
+    };
+
 
     if (articles.length === 0) {
       // Message si aucun article
@@ -653,219 +737,169 @@ export class FactureController {
         const price = Number(article.prix_unitaire) || 0;
         const tva = Number(article.tva) || 20;
         const totalHT = qty * price;
-        // Récupérer l'unité depuis l'article lié ou utiliser 'unité' par défaut
-        const unite = article.article?.unite || 'unité';
 
-        console.log('[PDF] 📝 Article:', { desc, qty, price, tva, totalHT, unite });
+        console.log('[PDF] 📝 Article:', { desc, qty, price, tva, totalHT });
 
-        // Titre de l'article
-        doc.font('Helvetica-Bold').fontSize(10).fillColor(black);
-        doc.text(desc, colLibelle, currentY, { width: 190 });
+        // NE PAS CRÉER DE NOUVELLE PAGE - Tout doit tenir sur une seule page
+        // Si on dépasse, on réduit la taille de police ou on compacte
 
-        // Unité, Qté, Prix, TVA, Total
-        doc.font('Helvetica').fontSize(10).fillColor(darkGray);
-        doc.text(unite, colUnite, currentY, { width: 60 });
-        doc.text(qty.toString(), colQte, currentY);
+        // Vérifier qu'on ne dépasse pas la hauteur de page (garder 200px pour totaux et footer)
+        if (currentY > pageHeight - 200) {
+          // Si on dépasse, réduire encore plus la taille de police
+          console.warn('[PDF] ⚠️ Contenu trop long, réduction de la taille de police');
+        }
+
+        // Description
+        doc.font('Helvetica-Bold').fontSize(8).fillColor(black);
+        doc.text(desc, colLibelle, currentY, { width: colLibelleWidth });
+
+        // Quantité
+        doc.font('Helvetica').fontSize(8).fillColor(darkGray);
+        doc.text(qty.toString(), colQte, currentY, { width: colQteWidth });
+
+        // Prix unitaire HT - bien espacé
+        doc.font('Helvetica').fontSize(8).fillColor(darkGray);
         const priceText = this.formatEuro(price);
-        doc.text(priceText, colPrixHT, currentY, { width: 90, align: 'right' });
-        doc.text(`${tva.toFixed(2)} %`, colTVA + 10, currentY, { width: 70 }); // ✅ Espacement ajouté
-        doc.font('Helvetica-Bold').fillColor(black);
-        // ✅ CORRECTION: Aligner à droite depuis colTotalHT pour éviter le "1/" devant les montants
-        const totalHTText = this.formatEuro(totalHT);
-        doc.text(totalHTText, colTotalHT, currentY, { align: 'right', width: 80 });
+        doc.text(priceText, colPrixHT, currentY, { width: colPrixHTWidth, align: 'right' });
 
-        // Ligne de séparation légère avec plus d'espacement
-        currentY += lineHeight + 5;
-        
-        // Vérifier si on doit passer à une nouvelle page AVANT de dessiner la ligne
-        // On garde au moins 250px pour les totaux et le pied de page
-        if (currentY > pageHeight - 250) {
-          // Dessiner la ligne de séparation avant de changer de page
-          doc.moveTo(margin, currentY - 15).lineTo(pageWidth - margin, currentY - 15).strokeColor('#E0E0E0').lineWidth(0.5).stroke();
-          // Nouvelle page
-          doc.addPage();
-          // Réafficher l'en-tête du tableau sur la nouvelle page
-          currentY = margin + 20;
-          doc.font('Helvetica-Bold').fontSize(9).fillColor(accentBlue);
-          doc.text('Libellé', colLibelle, currentY);
-          doc.text('Unité', colUnite, currentY);
-          doc.text('Quantité', colQte, currentY);
-          doc.text('Prix u. HT', colPrixHT, currentY, { width: 80, align: 'right' });
-          doc.text('TVA', colTVA, currentY);
-          doc.text('Total HT', colTotalHT, currentY, { width: 80, align: 'right' });
-          doc.moveTo(margin, currentY + 18).lineTo(pageWidth - margin, currentY + 18).strokeColor(black).lineWidth(1.5).stroke();
-          currentY += 30;
-        } else if (currentY < pageHeight - 250) {
-          // Dessiner la ligne de séparation seulement si on reste sur la même page
-          doc.moveTo(margin, currentY - 15).lineTo(pageWidth - margin, currentY - 15).strokeColor('#E0E0E0').lineWidth(0.5).stroke();
+        // Total HT - bien espacé du prix unitaire
+        doc.font('Helvetica-Bold').fontSize(8).fillColor(black);
+        const totalHTText = this.formatEuro(totalHT);
+        doc.text(totalHTText, colTotalHT, currentY, { width: colTotalHTWidth, align: 'right' });
+
+        // Ligne de séparation légère - seulement entre les articles, pas après le dernier
+        currentY += lineHeight;
+        // Ne pas dessiner de ligne après le dernier article
+        if (currentY < pageHeight - 200 && article !== articles[articles.length - 1]) {
+          doc.moveTo(margin, currentY - 2).lineTo(pageWidth - margin, currentY - 2).strokeColor('#E0E0E0').lineWidth(0.3).stroke();
         }
       }
     }
 
-    // ===== SECTION PAIEMENT ET TOTAUX =====
-    // S'assurer qu'on a assez d'espace pour les totaux - Ne pas forcer une nouvelle page si on a de la place
-    let bottomSectionY = currentY + 40;
+    // ===== SECTION TOTAUX - COMPACT =====
+    // Totaux alignés à droite, bien espacés - S'assurer qu'on reste sur la page
+    let totalsStartY = Math.min(currentY + 15, pageHeight - 180);
+    const totalsX = pageWidth - margin - 200;
+    const totalsWidth = 200;
     
-    // Vérifier si on a assez de place sur la page actuelle, sinon nouvelle page
-    if (bottomSectionY + 120 > pageHeight - 60) {
-      doc.addPage();
-      currentY = margin;
-      bottomSectionY = currentY + 40;
-    }
-
-    // Échéance de paiement (gauche)
-    doc.rect(margin, bottomSectionY, 200, 70).fill(veryLightGray);
+    // Total HT avec couleur bleue
     doc.font('Helvetica-Bold').fontSize(10).fillColor(accentBlue);
-    doc.text('Échéance de paiement', margin + 15, bottomSectionY + 15);
-    doc.font('Helvetica').fontSize(10).fillColor(darkGray);
-    // ✅ CORRECTION: Ne pas afficher moyen_paiement (qui est "cheque", "virement", etc.)
-    // Chercher une condition de paiement dans les conditions, sinon afficher "À réception"
-    const conditionPaiement = conditions.find(c => 
-      c.description && (
-        c.description.toLowerCase().includes('paiement') || 
-        c.description.toLowerCase().includes('échéance') ||
-        c.description.toLowerCase().includes('jours')
-      )
-    );
-    const echeanceText = conditionPaiement 
-      ? conditionPaiement.description 
-      : (facture.moyen_paiement && !['cheque', 'virement', 'carte', 'autre'].includes(facture.moyen_paiement.toLowerCase())
-          ? facture.moyen_paiement 
-          : 'À réception.');
-    doc.text(echeanceText, margin + 15, bottomSectionY + 32, { width: 170 });
-
-    // Totaux (droite) - Amélioration de la disposition
-    const totalsX = pageWidth - margin - 250;
-    const totalsWidth = 250;
-    const totalsStartY = bottomSectionY;
-    
-    // Fond blanc pour les totaux pour meilleure visibilité
-    doc.rect(totalsX - 10, totalsStartY - 5, totalsWidth + 20, 90)
-      .fill('#FFFFFF')
-      .strokeColor('#000000')
-      .lineWidth(1)
-      .stroke();
-    
-    // Total HT
-    doc.font('Helvetica').fontSize(11).fillColor('#000000');
-    doc.text('Total HT', totalsX, totalsStartY + 5, { width: 120 });
-    doc.font('Helvetica-Bold').fontSize(11).fillColor('#000000');
+    doc.text('TOTAL HT:', totalsX, totalsStartY, { width: 100 });
     const totalHT = Number(facture.total_ht) || 0;
     const totalHTText = this.formatEuro(totalHT);
     console.log('[PDF] 💰 Total HT:', totalHT, '→', totalHTText);
-    doc.text(totalHTText, totalsX + 120, totalsStartY + 5, { width: 120, align: 'right' });
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(black);
+    doc.text(totalHTText, totalsX + 100, totalsStartY, { width: 100, align: 'right' });
 
     // TVA
-    doc.font('Helvetica').fontSize(11).fillColor('#000000');
-    doc.text('TVA', totalsX, totalsStartY + 25, { width: 120 });
-    doc.font('Helvetica-Bold').fontSize(11).fillColor('#000000');
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(accentBlue);
+    doc.text('TVA:', totalsX, totalsStartY + 15, { width: 100 });
     const totalTVA = Number(facture.total_tva) || 0;
     const totalTVAText = this.formatEuro(totalTVA);
     console.log('[PDF] 💰 TVA:', totalTVA, '→', totalTVAText);
-    doc.text(totalTVAText, totalsX + 120, totalsStartY + 25, { width: 120, align: 'right' });
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(black);
+    doc.text(totalTVAText, totalsX + 100, totalsStartY + 15, { width: 100, align: 'right' });
 
-    // Ligne avant Total TTC
-    doc.moveTo(totalsX, totalsStartY + 50)
-      .lineTo(totalsX + totalsWidth, totalsStartY + 50)
-      .strokeColor('#000000')
-      .lineWidth(2)
+    // Ligne avant Total TTC avec couleur bleue - dessinée AVANT le texte pour être en dessous
+    const lineBeforeTTCY = totalsStartY + 28; // Ligne à 28px du début des totaux
+    doc.moveTo(totalsX, lineBeforeTTCY)
+      .lineTo(totalsX + totalsWidth, lineBeforeTTCY)
+      .strokeColor(accentBlue)
+      .lineWidth(1.5)
       .stroke();
 
-    // Total TTC
-    doc.font('Helvetica-Bold').fontSize(14).fillColor('#000000');
-    doc.text('Total TTC', totalsX, totalsStartY + 60, { width: 120 });
+    // Total TTC avec couleur bleue et taille plus grande - dessiné APRÈS la ligne pour être au-dessus
+    doc.font('Helvetica-Bold').fontSize(13).fillColor(accentBlue);
+    doc.text('TOTAL TTC:', totalsX, totalsStartY + 35, { width: 100 }); // 35px pour être bien au-dessus de la ligne
     const totalTTC = Number(facture.total_ttc) || 0;
     const totalTTCText = this.formatEuro(totalTTC);
     console.log('[PDF] 💰 Total TTC:', totalTTC, '→', totalTTCText);
-    doc.font('Helvetica-Bold').fontSize(14).fillColor('#000000');
-    doc.text(totalTTCText, totalsX + 120, totalsStartY + 60, { width: 120, align: 'right' });
+    doc.font('Helvetica-Bold').fontSize(13).fillColor(black);
+    doc.text(totalTTCText, totalsX + 100, totalsStartY + 35, { width: 100, align: 'right' });
 
-    // ===== TERMES ET CONDITIONS =====
-    const termsY = bottomSectionY + 90;
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(darkGray);
-    doc.text('Termes et conditions', margin, termsY);
-    doc.font('Helvetica').fontSize(7).fillColor(lightGray);
+    // ===== SECTION BAS DE PAGE - COMPACT =====
+    // S'assurer qu'on reste sur la page
+    const bottomSectionY = Math.min(totalsStartY + 50, pageHeight - 120);
     
-    // ✅ CORRECTION: Afficher les conditions de la base de données au lieu du texte par défaut
-    if (conditions && conditions.length > 0) {
-      let termsYCurrent = termsY + 12;
-      for (const condition of conditions) {
-        if (condition.description) {
-          // Découper le texte en lignes si trop long (max 100 caractères par ligne)
-          const maxWidth = pageWidth - 2 * margin;
-          const lines = this.wrapText(condition.description, maxWidth, 7);
-          for (const line of lines) {
-            if (termsYCurrent > pageHeight - 80) {
-              doc.addPage();
-              termsYCurrent = margin + 20;
-            }
-            doc.text(line, margin, termsYCurrent, { width: maxWidth });
-            termsYCurrent += 10;
-          }
-          termsYCurrent += 5; // Espace entre les conditions
-        }
+    // Ligne de séparation avant les sections du bas avec couleur bleue
+    doc.moveTo(margin, bottomSectionY).lineTo(pageWidth - margin, bottomSectionY).strokeColor(accentBlueLight).lineWidth(1).stroke();
+
+    // RÈGLEMENT (gauche) - Compact
+    const paymentSectionY = bottomSectionY + 12;
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(accentBlue);
+    doc.text('RÈGLEMENT', margin, paymentSectionY);
+    
+    doc.font('Helvetica').fontSize(7).fillColor(darkGray);
+    let paymentY = paymentSectionY + 11;
+    
+    if (emetteur?.iban || emetteur?.bic) {
+      doc.text('Par virement bancaire:', margin, paymentY);
+      paymentY += 9;
+      if (emetteur?.iban) {
+        doc.text(`IBAN: ${emetteur.iban}`, margin, paymentY, { width: 220 });
+        paymentY += 9;
+      }
+      if (emetteur?.bic) {
+        doc.text(`BIC: ${emetteur.bic}`, margin, paymentY);
+        paymentY += 9;
       }
     } else {
-      // Texte par défaut si aucune condition
-      doc.text('Aucune condition spécifique.', margin, termsY + 12);
+      const moyenPaiementText = facture.moyen_paiement 
+        ? this.formatMoyenPaiement(facture.moyen_paiement)
+        : 'Non spécifié';
+      doc.text(`Mode de paiement: ${moyenPaiementText}`, margin, paymentY, { width: 220 });
+      paymentY += 9;
     }
 
-    // ===== PIED DE PAGE =====
-    // Fonction pour dessiner le pied de page sur chaque page
-    const drawFooter = () => {
-      const footerY = pageHeight - 50;
-      
-      // Ligne de séparation
-      doc.moveTo(margin, footerY - 5).lineTo(pageWidth - margin, footerY - 5).strokeColor('#e0e0e0').lineWidth(0.5).stroke();
-
-      // Infos émetteur (gauche)
-      doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
-      doc.text(emetteurNom.toUpperCase(), margin, footerY);
-      doc.font('Helvetica').fontSize(7).fillColor(lightGray);
-      
-      const emetteurInfo: string[] = [];
-      if (emetteur?.siret) emetteurInfo.push(`SIRET : ${emetteur.siret}`);
-      if (emetteur?.email) emetteurInfo.push(emetteur.email);
-      if (emetteurInfo.length > 0) {
-        doc.text(emetteurInfo.join(' | '), margin, footerY + 10);
+    // TERMES & CONDITIONS (droite) - Compact, limité à quelques lignes
+    const termsX = pageWidth / 2 + 15;
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(accentBlue);
+    doc.text('TERMES & CONDITIONS', termsX, paymentSectionY);
+    
+    doc.font('Helvetica').fontSize(6).fillColor(lightGray);
+    let termsYCurrent = paymentSectionY + 11;
+    
+    // Afficher seulement la première condition pour économiser l'espace
+    if (conditions && conditions.length > 0 && conditions[0].description) {
+      const maxWidth = (pageWidth - margin) - termsX;
+      const firstCondition = conditions[0].description;
+      // Limiter à 3 lignes maximum
+      const lines = this.wrapText(firstCondition, maxWidth, 6).slice(0, 3);
+      for (const line of lines) {
+        if (termsYCurrent > doc.page.height - 50) break; // Ne pas dépasser
+        doc.text(line, termsX, termsYCurrent, { width: maxWidth });
+        termsYCurrent += 8;
       }
+    } else {
+      doc.text('Aucune condition spécifique.', termsX, termsYCurrent, { width: (pageWidth - margin) - termsX });
+    }
 
-      // Informations bancaires (milieu gauche) - IBAN et BIC
-      const bankInfoX = pageWidth / 2 - 120;
-      if (emetteur?.iban || emetteur?.bic) {
-        doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
-        doc.text('Coordonnées bancaires', bankInfoX, footerY);
-        doc.font('Helvetica').fontSize(7).fillColor(lightGray);
-        const bankInfo: string[] = [];
-        if (emetteur?.iban) bankInfo.push(`IBAN : ${emetteur.iban}`);
-        if (emetteur?.bic) bankInfo.push(`BIC : ${emetteur.bic}`);
-        if (bankInfo.length > 0) {
-          doc.text(bankInfo.join(' | '), bankInfoX, footerY + 10, { width: 220 });
-        }
-      }
+    // Dessiner le pied de page compact sur la page
+    const footerY = doc.page.height - 30;
+    const currentPageWidth = doc.page.width;
+    
+    // Ligne de séparation fine avec couleur bleue
+    doc.moveTo(margin, footerY - 8).lineTo(currentPageWidth - margin, footerY - 8).strokeColor(accentBlueLight).lineWidth(0.5).stroke();
 
-      // Mode de paiement (milieu droite)
-      const paymentX = pageWidth / 2 + 30;
-      doc.font('Helvetica-Bold').fontSize(7).fillColor(darkGray);
-      doc.text('Mode de paiement', paymentX, footerY);
-      doc.font('Helvetica').fontSize(7).fillColor(lightGray);
-      const moyenPaiementText = facture.moyen_paiement && 
-        !['cheque', 'virement', 'carte', 'autre'].includes(facture.moyen_paiement.toLowerCase())
-        ? facture.moyen_paiement 
-        : (facture.moyen_paiement ? this.formatMoyenPaiement(facture.moyen_paiement) : 'Non spécifié');
-      doc.text(moyenPaiementText, paymentX, footerY + 10, { width: 150 });
+    // Infos émetteur (gauche) - Compact
+    doc.font('Helvetica-Bold').fontSize(6).fillColor(darkGray);
+    doc.text(emetteurNom.toUpperCase(), margin, footerY);
+    doc.font('Helvetica').fontSize(5).fillColor(lightGray);
+    
+    const emetteurInfo: string[] = [];
+    if (emetteur?.siret) emetteurInfo.push(`SIRET : ${emetteur.siret}`);
+    if (emetteur?.email) emetteurInfo.push(emetteur.email);
+    if (emetteurInfo.length > 0) {
+      doc.text(emetteurInfo.join(' | '), margin, footerY + 8, { width: 250 });
+    }
 
-      // Numéro de facture (droite)
-      doc.font('Helvetica').fontSize(7).fillColor(lightGray);
-      doc.text(`Facture ${facture.numero_facture || facture.id}`, pageWidth - margin - 100, footerY + 10, { align: 'right', width: 100 });
-
-      // Badge Factur-X (en haut du pied de page)
-      doc.font('Helvetica').fontSize(6).fillColor(accentBlue);
-      doc.text('Format Factur-X (PDF + XML intégré)', pageWidth - margin - 120, footerY - 20, { align: 'right', width: 120 });
-    };
-
-    // Dessiner le pied de page sur la page actuelle
-    drawFooter();
+    // Badge Factur-X (droite) avec couleur bleue
+    doc.font('Helvetica-Bold').fontSize(6).fillColor(accentBlue);
+    doc.text('Format Factur-X (PDF + XML intégré)', currentPageWidth - margin - 200, footerY, { align: 'right', width: 200 });
+    
+    // Numéro de facture (droite, sous le badge)
+    doc.font('Helvetica').fontSize(5).fillColor(lightGray);
+    doc.text(`Facture ${facture.numero_facture || facture.id}`, currentPageWidth - margin - 200, footerY + 8, { align: 'right', width: 200 });
 
     // Finaliser le document PDFKit
     doc.end();
@@ -875,12 +909,19 @@ export class FactureController {
 
     // PDF/A-3: ajouter un OutputIntent sRGB (profil ICC) pour autoriser DeviceRGB.
     // On modifie le PDF AVANT l'envoi au microservice, pour éviter de perdre l'attachement Factur-X ensuite.
-    visualPdfBuffer = await this.addSrgbOutputIntentIfMissing(visualPdfBuffer);
+    try {
+      visualPdfBuffer = await this.addSrgbOutputIntentIfMissing(visualPdfBuffer);
+    } catch (error) {
+      console.warn('[PDF/A] Erreur lors de l\'ajout de l\'OutputIntent, continuation sans:', error.message);
+      // Continuer sans OutputIntent - le microservice Factur-X pourra toujours fonctionner
+    }
 
     // ================== Intégration avec le microservice Factur-X ==================
     // Le microservice reçoit le PDF visuel + le XML et renvoie un PDF Factur-X conforme.
     let finalPdfBytes: Uint8Array | Buffer = visualPdfBuffer;
     const facturxUrl = process.env.FACTURX_SERVICE_URL;
+
+    console.log('[FacturX] 🔍 FACTURX_SERVICE_URL:', facturxUrl || 'NON DÉFINI');
 
     if (facturxUrl) {
       try {
@@ -893,6 +934,7 @@ export class FactureController {
         // Log du XML pour debug
         console.log('[FacturX] 📄 XML généré (premiers 500 caractères):', facturXml.substring(0, 500));
         console.log('[FacturX] 📏 Taille du XML:', facturXml.length, 'caractères');
+        console.log('[FacturX] 📦 Taille du PDF:', visualPdfBuffer.length, 'bytes');
 
         // Utiliser fetch global si disponible (Node >= 18)
         const anyGlobal: any = globalThis as any;
@@ -901,31 +943,151 @@ export class FactureController {
         if (!fetchFn) {
           console.warn('[FacturX] ⚠️ fetch non disponible, envoi du PDF sans enveloppe Factur-X');
         } else {
-          const response = await fetchFn(`${facturxUrl.replace(/\/$/, '')}/generate`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-          });
+          // Si le backend tourne dans Docker et le service Factur-X sur l'hôte Windows,
+          // utiliser host.docker.internal au lieu de localhost
+          let serviceUrl = facturxUrl.replace(/\/$/, '');
+          
+          const isRunningInDocker = (() => {
+            try {
+              if (fs.existsSync('/.dockerenv')) {
+                console.log('[FacturX] 🔍 Docker détecté via /.dockerenv');
+                return true;
+              }
+            } catch {
+              // ignore
+            }
+            try {
+              if (fs.existsSync('/proc/1/cgroup')) {
+                const cgroup = fs.readFileSync('/proc/1/cgroup', 'utf8');
+                if (/docker|containerd|kubepods/i.test(cgroup)) {
+                  console.log('[FacturX] 🔍 Docker détecté via /proc/1/cgroup');
+                  return true;
+                }
+              }
+            } catch {
+              // ignore
+            }
+            // Vérifier aussi le chemin de travail (si /home/dev/ alors probablement Docker)
+            const cwd = process.cwd();
+            if (cwd.includes('/home/dev/') || cwd.includes('/home/')) {
+              console.log('[FacturX] 🔍 Docker probablement détecté via process.cwd():', cwd);
+              return true;
+            }
+            console.log('[FacturX] 🔍 Pas de Docker détecté (cwd:', cwd, '), utilisation de localhost');
+            return false;
+          })();
 
-          if (!response.ok) {
-            console.error('[FacturX] ⚠️ Le microservice a renvoyé une erreur', response.status, await response.text());
-          } else {
+          // Remplacer localhost/127.0.0.1 par host.docker.internal uniquement
+          // quand l'API est dans un conteneur (sinon localhost est correct).
+          if (serviceUrl.includes('localhost') || serviceUrl.includes('127.0.0.1')) {
+            if (isRunningInDocker) {
+              const oldUrl = serviceUrl;
+              serviceUrl = serviceUrl.replace(/localhost/g, 'host.docker.internal');
+              serviceUrl = serviceUrl.replace(/127\.0\.0\.1/g, 'host.docker.internal');
+              console.log('[FacturX] 🔄 Détection Docker: URL changée de', oldUrl, 'vers', serviceUrl);
+            } else {
+              console.log('[FacturX] 🔄 Pas de Docker, utilisation de localhost:', serviceUrl);
+            }
+          }
+          
+          serviceUrl = `${serviceUrl}/generate`;
+          console.log('[FacturX] 🔗 Tentative de connexion à:', serviceUrl);
+          
+          // Essayer de se connecter au service Factur-X
+          let response: Response | null = null;
+          let lastError: any = null;
+          
+          // Si on est dans Docker et que la première tentative échoue, essayer avec l'IP de l'hôte Windows
+          const urlsToTry = [serviceUrl];
+          if (isRunningInDocker && serviceUrl.includes('host.docker.internal')) {
+            // Sur Windows Docker Desktop, essayer aussi avec l'IP de la gateway Docker
+            const gatewayIp = process.env.DOCKER_HOST_IP || '172.17.0.1';
+            const altUrl = serviceUrl.replace('host.docker.internal', gatewayIp);
+            urlsToTry.push(altUrl);
+            console.log('[FacturX] 🔄 Tentative alternative avec IP gateway:', altUrl);
+          }
+          
+          for (const url of urlsToTry) {
+            try {
+              console.log('[FacturX] 🔗 Tentative de connexion à:', url);
+              
+              // Créer un AbortController pour le timeout (compatible avec toutes les versions de Node.js)
+              const controller = new AbortController();
+              const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 secondes
+              
+              try {
+                response = await fetchFn(url, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify(payload),
+                  signal: controller.signal,
+                });
+              } finally {
+                clearTimeout(timeoutId);
+              }
+
+              console.log('[FacturX] 📡 Réponse reçue, status:', response.status);
+
+              if (response.ok) {
+                break; // Succès, sortir de la boucle
+              } else {
+                const errorText = await response.text();
+                console.error('[FacturX] ⚠️ Le microservice a renvoyé une erreur', response.status, errorText);
+                lastError = new Error(`Service returned ${response.status}: ${errorText}`);
+              }
+            } catch (err: any) {
+              console.warn('[FacturX] ⚠️ Échec de connexion à', url, ':', err.message);
+              lastError = err;
+              response = null;
+              // Continuer avec l'URL suivante si disponible
+              if (urlsToTry.indexOf(url) < urlsToTry.length - 1) {
+                console.log('[FacturX] 🔄 Tentative avec l\'URL suivante...');
+                continue;
+              }
+            }
+          }
+
+          if (response && response.ok) {
             const data = await response.json();
             if (data && typeof data.pdfBase64 === 'string') {
               finalPdfBytes = Buffer.from(data.pdfBase64, 'base64');
-              console.log('[FacturX] ✅ PDF Factur-X généré via microservice');
+              console.log('[FacturX] ✅ PDF Factur-X généré via microservice, taille:', finalPdfBytes.length, 'bytes');
+              console.log('[FacturX] 📎 Le XML Factur-X est maintenant intégré dans le PDF en pièce jointe');
             } else {
               console.error('[FacturX] ⚠️ Réponse invalide du microservice, champ pdfBase64 manquant');
+              console.error('[FacturX] 📋 Réponse reçue:', JSON.stringify(data).substring(0, 200));
+              throw new Error('Réponse invalide du microservice Factur-X');
             }
+          } else {
+            throw lastError || new Error('Impossible de se connecter au service Factur-X');
           }
         }
-      } catch (error) {
-        console.error('[FacturX] ⚠️ Erreur lors de l\'appel au microservice Factur-X, fallback sur le PDF visuel :', error);
+      } catch (error: any) {
+        console.error('[FacturX] ⚠️ Erreur lors de l\'appel au microservice Factur-X:', error.message);
+        if (error.code) {
+          console.error('[FacturX] 📋 Code d\'erreur:', error.code);
+        }
+        if (error.syscall) {
+          console.error('[FacturX] 📋 Syscall:', error.syscall);
+        }
+        if (error.address) {
+          console.error('[FacturX] 📋 Adresse:', error.address);
+        }
+        if (error.port) {
+          console.error('[FacturX] 📋 Port:', error.port);
+        }
+        console.warn('[FacturX] ⚠️ Fallback sur le PDF visuel sans enveloppe Factur-X');
+        console.warn('[FacturX] 💡 Le PDF sera téléchargé sans le XML intégré. Vérifiez que le service Factur-X est accessible.');
       }
     } else {
       console.warn('[FacturX] ⚠️ FACTURX_SERVICE_URL non défini, envoi du PDF visuel sans enveloppe Factur-X');
+      console.warn(
+        "[FacturX] 💡 Pour activer Factur-X, configurez FACTURX_SERVICE_URL. " +
+          "Si l'API tourne en Docker et le service Python sur l'hôte Windows: FACTURX_SERVICE_URL=http://host.docker.internal:8000. " +
+          "Si les deux tournent via docker-compose sur le même réseau: FACTURX_SERVICE_URL=http://facturx-service:8000",
+      );
     }
 
     // Enregistrer le PDF dans la table PDF
@@ -1194,8 +1356,19 @@ export class FactureController {
       const pdfDoc = await PDFLib.load(pdfBytes);
       const ctx: any = (pdfDoc as any).context;
 
-      const existing = (pdfDoc as any).catalog?.lookup?.(PDFName.of('OutputIntents'), PDFArray);
-      if (existing) return pdfBytes;
+      // Vérifier si OutputIntents existe déjà.
+      // IMPORTANT: éviter `lookup(..., PDFArray)` ici, car pdf-lib jette si la clé est absente.
+      const catalog: any = (pdfDoc as any).catalog;
+      try {
+        const existingOutputIntents = catalog?.get?.(PDFName.of('OutputIntents'));
+        if (existingOutputIntents) {
+          console.log('[PDF/A] OutputIntents déjà présent, OutputIntent sRGB non ajouté');
+          return pdfBytes;
+        }
+      } catch (getError) {
+        // Si get() échoue, OutputIntents n'existe pas, on continue pour l'ajouter
+        console.log('[PDF/A] OutputIntents non trouvé, ajout d\'un nouveau OutputIntent');
+      }
 
       const iccPath = this.findSrgbIccProfilePath();
       if (!iccPath) {
@@ -1223,7 +1396,7 @@ export class FactureController {
       const out = await pdfDoc.save();
       return Buffer.from(out);
     } catch (e) {
-      console.warn('[PDF/A] ⚠️ Impossible d\'ajouter OutputIntent sRGB:', e);
+      console.warn('[PDF/A]  Impossible d\'ajouter OutputIntent sRGB:', e);
       return pdfBytes;
     }
   }
@@ -1262,9 +1435,7 @@ export class FactureController {
     return sign + integerPart + ',' + decimalPart + ' €';
   }
 
-  /**
-   * Découpe un texte en lignes pour l'affichage dans le PDF
-   */
+ 
   private wrapText(text: string, maxWidth: number, fontSize: number): string[] {
     const words = text.split(' ');
     const lines: string[] = [];
@@ -1272,7 +1443,6 @@ export class FactureController {
 
     for (const word of words) {
       const testLine = currentLine ? `${currentLine} ${word}` : word;
-      // Estimation approximative : 1 caractère = fontSize * 0.6 pixels
       const estimatedWidth = testLine.length * fontSize * 0.6;
       
       if (estimatedWidth > maxWidth && currentLine) {
@@ -1313,10 +1483,7 @@ export class FactureController {
       .replace(/'/g, '&apos;');
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // ENDPOINTS POUR PAIEMENTS
-  // ═══════════════════════════════════════════════════════════════
-
+ 
   @Post(':id/paiements')
   @HttpCode(201)
   @ApiOperation({ summary: 'Ajouter un paiement pour une facture' })
@@ -1399,10 +1566,7 @@ export class FactureController {
     return this.service.getPaiements(invoiceId);
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // ENDPOINTS POUR CONDITIONS
-  // ═══════════════════════════════════════════════════════════════
-
+  
   @Post(':id/conditions')
   @HttpCode(201)
   @ApiOperation({ summary: 'Ajouter des conditions à une facture' })

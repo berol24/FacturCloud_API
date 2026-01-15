@@ -1,98 +1,300 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# MyInvoice API - Backend NestJS
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST complète pour la gestion de factures électroniques avec support Factur-X (PDF/A-3 + XML EN 16931).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Table des matières
 
-## Description
+- [Fonctionnalités](#fonctionnalités)
+- [Technologies](#technologies)
+- [Prérequis](#prérequis)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Démarrage](#démarrage)
+- [API Documentation](#api-documentation)
+- [Structure du projet](#structure-du-projet)
+- [Base de données](#base-de-données)
+- [Déploiement](#déploiement)
+- [Tests](#tests)
+- [Auteurs](#auteurs)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Fonctionnalités
 
-## Project setup
+- **Authentification JWT** : Login, refresh token, logout
+- **Gestion des utilisateurs** : Création, modification, gestion des rôles
+- **Gestion des entreprises** : Multi-entreprises avec affiliations utilisateurs
+- **Gestion des clients** : CRUD complet avec IBAN/BIC
+- **Gestion des articles** : Catalogue de produits/services
+- **Gestion des factures** : Création, édition, publication, historique
+- **Génération PDF** : Factures au format A4 professionnel
+- **Factur-X** : Conformité PDF/A-3 avec XML EN 16931 intégré
+- **Stockage PDF** : Sauvegarde automatique avec hash SHA-256
+- **Conditions générales** : Gestion des CGV et conditions de paiement
+- **Recherche SIRET** : Préremplissage automatique via API gouvernementale
 
-```bash
-$ npm install
-```
+## Technologies
 
-## Compile and run the project
+- **Framework** : NestJS 11.x
+- **Langage** : TypeScript 5.7
+- **Base de données** : MySQL/MariaDB avec TypeORM
+- **Authentification** : JWT (Passport)
+- **PDF** : PDFKit + pdf-lib
+- **Documentation API** : Swagger/OpenAPI
+- **Validation** : class-validator, class-transformer
+- **Tests** : Jest
 
-```bash
-# development
-$ npm run start
+## Prérequis
 
-# watch mode
-$ npm run start:dev
+- Node.js >= 18.x
+- npm >= 9.x
+- MySQL/MariaDB >= 10.5
+- Docker & Docker Compose (optionnel, pour le déploiement)
 
-# production mode
-$ npm run start:prod
-```
+## Installation
 
-## Run tests
-
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 1. Cloner le projet
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+git clone <repository-url>
+cd GROUPE_10_MyInvoice
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### 2. Installer les dépendances
 
-## Resources
+```bash
+npm install
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+### 3. Configuration de l'environnement
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+Créer un fichier `.env` à la racine du projet :
+
+```env
+# Base de données
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=votre_mot_de_passe
+DB_DATABASE=my_invoice
+
+# JWT
+JWT_SECRET=votre_cle_secrete_tres_longue_et_aleatoire
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
+
+# Serveur
+PORT=3000
+NODE_ENV=development
+
+# Stockage PDF
+PDF_STORAGE_DIR=./storage/pdfs
+
+# Service Factur-X (optionnel)
+FACTURX_SERVICE_URL=http://localhost:8000
+```
+
+### 4. Générer une clé JWT secrète
+
+**Linux/Mac :**
+```bash
+openssl rand -base64 32
+```
+
+**Windows PowerShell :**
+```powershell
+[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+```
+
+### 5. Créer la base de données
+
+```sql
+CREATE DATABASE my_invoice CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### 6. Exécuter les migrations
+
+```bash
+npm run migration:run
+```
+
+## Démarrage
+
+### Mode développement
+
+```bash
+npm run start:dev
+```
+
+L'API sera accessible sur `http://localhost:3000`
+
+### Mode production
+
+```bash
+npm run build
+npm run start:prod
+```
+
+## API Documentation
+
+Une fois l'application démarrée, la documentation Swagger est disponible sur :
+
+```
+http://localhost:3000/docs
+```
+
+### Endpoints principaux
+
+- `POST /auth/login` - Connexion utilisateur
+- `POST /auth/refresh` - Rafraîchir le token
+- `POST /auth/logout` - Déconnexion
+- `GET /users` - Liste des utilisateurs
+- `GET /clients` - Liste des clients
+- `POST /clients` - Créer un client
+- `GET /articles` - Liste des articles
+- `POST /articles` - Créer un article
+- `GET /invoices` - Liste des factures
+- `POST /invoices` - Créer une facture
+- `GET /invoices/:id/pdf` - Télécharger le PDF d'une facture
+- `GET /invoices/:id/xml` - Générer le XML Factur-X
+
+## Structure du projet
+
+```
+src/
+├── auth/              # Module d'authentification
+│   ├── jwt-auth.guard.ts
+│   └── jwt.strategy.ts
+├── clients/           # Module clients
+│   ├── client.controller.ts
+│   ├── client.service.ts
+│   └── client.module.ts
+├── factures/          # Module factures
+│   ├── facture.controller.ts
+│   ├── facture.service.ts
+│   └── facture.module.ts
+├── articles/          # Module articles
+├── users/             # Module utilisateurs
+├── dto/               # Data Transfer Objects
+├── entities/          # Entités TypeORM
+├── migrations/        # Migrations de base de données
+├── utils/             # Utilitaires
+└── main.ts            # Point d'entrée
+```
+
+## Base de données
+
+### Entités principales
+
+- **User** : Utilisateurs de l'application
+- **Client** : Entreprises/clients (avec IBAN/BIC)
+- **Article** : Produits/services
+- **Facture** : Factures avec articles associés
+- **PDF** : Métadonnées des PDF générés
+- **Condition** : Conditions générales et de paiement
+
+### Migrations
+
+Générer une nouvelle migration :
+```bash
+npm run migration:generate -- -n NomDeLaMigration
+```
+
+Exécuter les migrations :
+```bash
+npm run migration:run
+```
+
+Revenir en arrière :
+```bash
+npm run migration:revert
+```
+
+## Déploiement
+
+### Avec Docker Compose
+
+```bash
+# Construire les images
+docker compose -f docker-compose.prod.yml build
+
+# Démarrer les services
+docker compose -f docker-compose.prod.yml up -d
+
+# Vérifier les logs
+docker compose -f docker-compose.prod.yml logs -f
+```
+
+### Services Docker
+
+- **backend** : API NestJS (port 3000)
+- **dbms** : MySQL/MariaDB (port 3306)
+- **facturx-service** : Service Python Factur-X (port 8000)
+
+## Tests
+
+### Tests unitaires
+
+```bash
+npm run test
+```
+
+### Tests d'intégration
+
+```bash
+npm run test:integration
+```
+
+### Tests E2E
+
+```bash
+npm run test:e2e
+```
+
+### Tous les tests avec couverture
+
+```bash
+npm run test:all
+```
+
+## Scripts disponibles
+
+- `npm run build` - Compiler le projet
+- `npm run start` - Démarrer en mode production
+- `npm run start:dev` - Démarrer en mode développement avec watch
+- `npm run start:debug` - Démarrer en mode debug
+- `npm run lint` - Linter le code
+- `npm run format` - Formater le code avec Prettier
+- `npm run test` - Exécuter les tests unitaires
+- `npm run test:watch` - Tests en mode watch
+- `npm run test:cov` - Tests avec couverture de code
+
+## Factur-X
+
+Le système génère automatiquement des factures conformes au standard Factur-X :
+
+- **PDF/A-3** : Format PDF archivable avec métadonnées XMP
+- **XML EN 16931** : Métadonnées structurées intégrées en pièce jointe
+- **Service Python** : Microservice dédié pour l'intégration XML dans PDF
+
+Le service Factur-X doit être démarré séparément (voir `facturx-service/README.md`).
+
+## Sécurité
+
+- Authentification JWT avec refresh tokens
+- Validation des entrées avec class-validator
+- Protection CORS configurée
+- Hash SHA-256 pour les fichiers PDF
+- Variables d'environnement pour les secrets
 
 ## Support
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+Pour toute question ou problème, consultez la documentation Swagger à `/docs` ou contactez l'équipe de développement.
 
-## Stay in touch
+## Auteurs
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- KUICHEU BEROL
+- NDEGUE JUAN
+- KENNE HONORE
 
-## License
+## Licence
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Ce projet est privé et propriétaire.

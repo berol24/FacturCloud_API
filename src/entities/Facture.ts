@@ -42,7 +42,7 @@ export class Facture {
   paid_status: string;
 
   @Column({ type: 'datetime', nullable: true })
-  paid_date: Date;
+  paid_date: Date | null;
 
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   total_ht: string;

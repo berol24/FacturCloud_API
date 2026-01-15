@@ -6,6 +6,13 @@ export enum FactureType {
   FACTURE = 'facture',
 }
 
+export enum MoyenPaiement {
+  CHEQUE = 'cheque',
+  VIREMENT = 'virement',
+  CARTE = 'carte',
+  AUTRE = 'autre',
+}
+
 export class CreateFactureDto {
   @IsString()
   @IsOptional()
@@ -19,9 +26,9 @@ export class CreateFactureDto {
   @IsOptional()
   etat?: string;
 
-  @IsString()
+  @IsEnum(MoyenPaiement)
   @IsOptional()
-  moyen_paiement?: string;
+  moyen_paiement?: MoyenPaiement;
 
   @IsDateString()
   @IsNotEmpty()

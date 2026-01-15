@@ -89,6 +89,8 @@ export class FactureService {
         if (createDto.client.ville) client.ville = createDto.client.ville;
         if (createDto.client.pays) client.pays = createDto.client.pays;
         if (createDto.client.email) client.email = createDto.client.email;
+        if (createDto.client.iban !== undefined) client.iban = createDto.client.iban;
+        if (createDto.client.bic !== undefined) client.bic = createDto.client.bic;
         await this.clientRepo.save(client);
       }
     }
@@ -318,6 +320,8 @@ export class FactureService {
       if (updateDto.client.ville) facture.client.ville = updateDto.client.ville;
       if (updateDto.client.pays) facture.client.pays = updateDto.client.pays;
       if (updateDto.client.email) facture.client.email = updateDto.client.email;
+      if (updateDto.client.iban !== undefined) facture.client.iban = updateDto.client.iban;
+      if (updateDto.client.bic !== undefined) facture.client.bic = updateDto.client.bic;
       await this.clientRepo.save(facture.client);
     }
 

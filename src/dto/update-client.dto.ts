@@ -60,5 +60,17 @@ export class UpdateClientDto {
   @IsOptional()
   @IsString()
   commentaire?: string;
+
+  @ApiProperty({ example: 'FR76 1234 5678 9012 3456 7890 123', required: false })
+  @IsOptional()
+  @IsString()
+  @Length(15, 34)
+  iban?: string;
+
+  @ApiProperty({ example: 'BNPAFRPPXXX', required: false })
+  @IsOptional()
+  @IsString()
+  @Length(8, 11)
+  bic?: string;
 }
 

@@ -63,6 +63,8 @@ export class ClientService {
         ville: createClientDto.ville || null,
         pays: createClientDto.pays || 'France',
         commentaire: createClientDto.commentaire || null,
+        iban: createClientDto.iban || null,
+        bic: createClientDto.bic || null,
       });
       const savedClient = await this.clientsRepository.save(client);
 
@@ -389,6 +391,74 @@ export class ClientService {
   /**
    * 🆕 Retirer un utilisateur d'une entreprise (par un Admin)
    */
+  /**
+   * Supprimer l'affiliation d'un utilisateur à une entreprise (désaffilier l'entreprise)
+   * L'utilisateur doit être Admin de cette entreprise
+   */
+  async removeClientAffiliation(userId: number, clientId: number) {
+    console.log(`🗑️ Utilisateur ${userId} essaie de supprimer son affiliation à l'entreprise ${clientId}`);
+
+    // 1️⃣ Vérifier que l'utilisateur existe
+    const user = await this.usersRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('Utilisateur non trouvé');
+    }
+
+    // 2️⃣ Vérifier que l'entreprise existe
+    const client = await this.clientsRepository.findOne({ where: { id: clientId } });
+    if (!client) {
+      throw new NotFoundException('Entreprise non trouvée');
+    }
+
+    // 3️⃣ Vérifier que l'utilisateur est Admin de cette entreprise
+    const userLink = await this.clientUsersRepository.findOne({
+      where: {
+        user: { id: userId },
+        client: { id: clientId },
+        role: 'Admin'
+      },
+      relations: ['user', 'client']
+    });
+
+    if (!userLink) {
+      throw new ForbiddenException('Vous devez être administrateur de cette entreprise pour la supprimer');
+    }
+
+    // 4️⃣ Vérifier s'il y a d'autres utilisateurs liés à cette entreprise
+    const otherLinks = await this.clientUsersRepository.find({
+      where: { client: { id: clientId } },
+      relations: ['user']
+    });
+
+    const otherUsersCount = otherLinks.filter(link => link.user.id !== userId).length;
+
+    // 5️⃣ Si c'est le dernier utilisateur, on peut supprimer l'entreprise complètement
+    // Sinon, on supprime seulement le lien de l'utilisateur
+    if (otherUsersCount === 0) {
+      // Supprimer toutes les liaisons restantes
+      await this.clientUsersRepository.remove(userLink);
+      
+      // Supprimer l'entreprise
+      await this.clientsRepository.remove(client);
+      console.log(`✅ Entreprise ${clientId} supprimée complètement (dernier utilisateur)`);
+      
+      return {
+        message: 'Entreprise supprimée avec succès',
+        deleted: true
+      };
+    } else {
+      // Supprimer seulement le lien de l'utilisateur
+      await this.clientUsersRepository.remove(userLink);
+      console.log(`✅ Utilisateur ${userId} désaffilié de l'entreprise ${clientId} (${otherUsersCount} autre(s) utilisateur(s) restant(s))`);
+      
+      return {
+        message: 'Affiliation supprimée avec succès',
+        deleted: false,
+        remainingUsers: otherUsersCount
+      };
+    }
+  }
+
   async removeUserFromClient(adminUserId: number, clientId: number, userId: number) {
     console.log(`➖ Admin ${adminUserId} essaie de retirer l'utilisateur ${userId} du client ${clientId}`);
 
@@ -594,6 +664,8 @@ export class ClientService {
     if (updateClientDto.ville !== undefined) client.ville = updateClientDto.ville;
     if (updateClientDto.pays !== undefined) client.pays = updateClientDto.pays;
     if (updateClientDto.commentaire !== undefined) client.commentaire = updateClientDto.commentaire;
+    if (updateClientDto.iban !== undefined) client.iban = updateClientDto.iban;
+    if (updateClientDto.bic !== undefined) client.bic = updateClientDto.bic;
 
     await this.clientsRepository.save(client);
 
@@ -625,6 +697,8 @@ export class ClientService {
       ville: createAdditionalClientDto.ville || null,
       pays: createAdditionalClientDto.pays || 'France',
       commentaire: createAdditionalClientDto.commentaire || null,
+      iban: createAdditionalClientDto.iban || null,
+      bic: createAdditionalClientDto.bic || null,
     });
     const savedClient = await this.clientsRepository.save(client);
 

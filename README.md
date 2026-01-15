@@ -25,6 +25,12 @@ API REST complète pour la gestion de factures électroniques avec support Factu
 - **Gestion des clients** : CRUD complet avec IBAN/BIC
 - **Gestion des articles** : Catalogue de produits/services
 - **Gestion des factures** : Création, édition, publication, historique
+- **Gestion des paiements** : Suivi complet des paiements avec mise à jour automatique du statut
+  - Enregistrement de paiements (chèque, virement, carte, autre)
+  - Calcul automatique du montant restant à payer
+  - Mise à jour automatique du statut (non_paye, partiellement_paye, paye)
+  - Validation pour empêcher les surpaiements
+  - Suppression de paiements avec recalcul automatique
 - **Génération PDF** : Factures au format A4 professionnel
 - **Factur-X** : Conformité PDF/A-3 avec XML EN 16931 intégré
 - **Stockage PDF** : Sauvegarde automatique avec hash SHA-256
@@ -155,6 +161,11 @@ http://localhost:3000/docs
 - `POST /invoices` - Créer une facture
 - `GET /invoices/:id/pdf` - Télécharger le PDF d'une facture
 - `GET /invoices/:id/xml` - Générer le XML Factur-X
+- `POST /paiements` - Créer un paiement
+- `GET /paiements/info/:factureId` - Informations de paiement d'une facture
+- `GET /paiements/facture/:factureId` - Liste des paiements d'une facture
+- `DELETE /paiements/:id` - Supprimer un paiement
+- `PATCH /paiements/facture/:factureId/status` - Mettre à jour manuellement le statut de paiement
 
 ## Structure du projet
 
@@ -173,6 +184,10 @@ src/
 │   └── facture.module.ts
 ├── articles/          # Module articles
 ├── users/             # Module utilisateurs
+├── paiements/         # Module paiements
+│   ├── paiement.controller.ts
+│   ├── paiement.service.ts
+│   └── paiement.module.ts
 ├── dto/               # Data Transfer Objects
 ├── entities/          # Entités TypeORM
 ├── migrations/        # Migrations de base de données
@@ -187,7 +202,8 @@ src/
 - **User** : Utilisateurs de l'application
 - **Client** : Entreprises/clients (avec IBAN/BIC)
 - **Article** : Produits/services
-- **Facture** : Factures avec articles associés
+- **Facture** : Factures avec articles associés (avec statut de paiement)
+- **Paiement** : Paiements enregistrés pour les factures
 - **PDF** : Métadonnées des PDF générés
 - **Condition** : Conditions générales et de paiement
 
@@ -266,6 +282,34 @@ npm run test:all
 - `npm run test` - Exécuter les tests unitaires
 - `npm run test:watch` - Tests en mode watch
 - `npm run test:cov` - Tests avec couverture de code
+
+## Gestion des paiements
+
+Le système permet de gérer les paiements des factures publiées :
+
+- **Enregistrement** : Création de paiements avec date, montant, moyen de paiement et référence
+- **Calcul automatique** : Calcul en temps réel du montant restant à payer
+- **Statut automatique** : Mise à jour automatique du statut de paiement de la facture :
+  - `non_paye` : Aucun paiement enregistré
+  - `partiellement_paye` : Paiements partiels enregistrés
+  - `paye` : Facture entièrement payée (avec date de paiement)
+- **Validation** : Empêche les paiements supérieurs au montant restant
+- **Suppression** : Possibilité de supprimer un paiement avec recalcul automatique du statut
+
+### Moyens de paiement supportés
+
+- Chèque
+- Virement bancaire
+- Carte bancaire
+- Autre
+
+### Endpoints API
+
+- `POST /paiements` - Créer un paiement
+- `GET /paiements/info/:factureId` - Obtenir les informations de paiement (total payé, restant, statut)
+- `GET /paiements/facture/:factureId` - Liste des paiements d'une facture
+- `DELETE /paiements/:id` - Supprimer un paiement
+- `PATCH /paiements/facture/:factureId/status` - Mettre à jour manuellement le statut
 
 ## Factur-X
 

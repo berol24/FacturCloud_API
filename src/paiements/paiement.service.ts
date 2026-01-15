@@ -22,6 +22,10 @@ export class PaiementService {
       where: { facture: { id: factureId } },
     });
     
+    if (!paiements || !Array.isArray(paiements)) {
+      return 0;
+    }
+    
     return paiements.reduce((total, paiement) => {
       return total + parseFloat(paiement.montant);
     }, 0);

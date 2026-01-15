@@ -994,7 +994,7 @@ export class FactureController {
           console.log('[FacturX] 🔗 Tentative de connexion à:', serviceUrl);
           
           // Essayer de se connecter au service Factur-X
-          let response: Response | null = null;
+          let response: any = null;
           let lastError: any = null;
           
           // Si on est dans Docker et que la première tentative échoue, essayer avec l'IP de l'hôte Windows
@@ -1028,14 +1028,16 @@ export class FactureController {
                 clearTimeout(timeoutId);
               }
 
-              console.log('[FacturX] 📡 Réponse reçue, status:', response.status);
+              if (response && response.status) {
+                console.log('[FacturX] 📡 Réponse reçue, status:', response.status);
 
-              if (response.ok) {
-                break; // Succès, sortir de la boucle
-              } else {
-                const errorText = await response.text();
-                console.error('[FacturX] ⚠️ Le microservice a renvoyé une erreur', response.status, errorText);
-                lastError = new Error(`Service returned ${response.status}: ${errorText}`);
+                if (response.ok) {
+                  break; // Succès, sortir de la boucle
+                } else {
+                  const errorText = await response.text();
+                  console.error('[FacturX] ⚠️ Le microservice a renvoyé une erreur', response.status, errorText);
+                  lastError = new Error(`Service returned ${response.status}: ${errorText}`);
+                }
               }
             } catch (err: any) {
               console.warn('[FacturX] ⚠️ Échec de connexion à', url, ':', err.message);
